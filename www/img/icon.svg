@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" style="color:#f6efd9"><defs>
+    <g id="minaret">
+      <!-- gövde -->
+      <rect x="-5" y="34" width="10" height="64" rx="1.5"/>
+      <!-- şerefe -->
+      <rect x="-7" y="52" width="14" height="4" rx="2"/>
+      <rect x="-6" y="36" width="12" height="3.4" rx="1.7"/>
+      <!-- külah -->
+      <path d="M-5 35 L0 14 L5 35 Z"/>
+      <!-- alem -->
+      <path d="M0 3.2 a4.4 4.4 0 1 0 2.9 7.7 a3.5 3.5 0 1 1 -2.9 -7.7 Z" transform="translate(-1 0)"/>
+      <rect x="-0.7" y="11" width="1.4" height="4"/>
+    </g>
+  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f8a4b"/><stop offset="1" stop-color="#075a30"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><g transform="translate(11.699999999999996 11.199999999999996) scale(0.78)">
+  <g fill="currentColor">
+    <!-- d -->
+    <circle cx="34.5" cy="80" r="14.5" fill="none" stroke="currentColor" stroke-width="10"/>
+    <use href="#minaret" x="52"/>
+    <!-- b -->
+    <use href="#minaret" x="68"/>
+    <circle cx="85.5" cy="80" r="14.5" fill="none" stroke="currentColor" stroke-width="10"/>
+  </g>
+  <circle cx="109" cy="93.5" r="5.5" fill="#d9b44a"/>
+
+</g></svg>
