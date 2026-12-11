@@ -199,7 +199,7 @@ public class DotWidgets {
             for (int k = 0; k < 6; k++) {
                 v.setTextViewText(NAM[k], names.getString(k));
                 v.setTextViewText(TIM[k], s.getString(k));
-                v.setInt(COL[k], "setBackgroundResource", k == n[1] ? R.drawable.widget_pill : 0);
+                v.setInt(COL[k], "setBackgroundResource", k == n[1] ? R.drawable.widget_now : 0);
             }
             v.setTextViewText(R.id.w_city, d.optString("city"));
             v.setTextViewText(R.id.w_label, d.getJSONArray("yon").getString(n[1]) + " kalan");

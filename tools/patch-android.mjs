@@ -14,9 +14,9 @@ const perms = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'REQUEST_INSTAL
   .map(p => `    <uses-permission android:name="android.permission.${p}" />`).join('\n');
 if (perms) x = x.replace('</manifest>', perms + '\n</manifest>');
 // Widget'lar (ana ekran + izin veren cihazlarda kilit ekranı) ve yenileme alıcısı
-const W = [['Vakitler', 'Namaz vakitleri', 'vakitler'], ['Siradaki', 'Sıradaki vakit', 'siradaki'], ['Ayet', 'Günün Ayeti', 'ayet'], ['Hadis', 'Günün Hadisi', 'hadis'], ['Gunler', 'Mübarek günler', 'gunler']];
+const W = [['Vakitler', 'Namaz Vakitleri', 'vakitler', 'wi_vakit'], ['Siradaki', 'Vakit Sayacı', 'siradaki', 'wi_sayac'], ['Ayet', 'Günün Ayeti', 'ayet', 'wi_ayet'], ['Hadis', 'Günün Hadisi', 'hadis', 'wi_hadis'], ['Gunler', 'Mübarek Günler ve Bayramlar', 'gunler', 'wi_gunler']];
 if (!x.includes('DotWidgets$')) {
-  const rc = W.map(([c, l, r]) => `        <receiver android:name=".DotWidgets$${c}" android:exported="false" android:label="${l}">
+  const rc = W.map(([c, l, r, i]) => `        <receiver android:name=".DotWidgets$${c}" android:exported="false" android:label="${l}" android:icon="@drawable/${i}">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_${r}_info" />
         </receiver>`).join('\n') + `\n        <receiver android:name=".DotWidgets$Tick" android:exported="false" />\n`;

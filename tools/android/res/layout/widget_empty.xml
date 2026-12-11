@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:gravity="center" android:orientation="vertical" android:padding="14dp">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="db İslam" android:textColor="#FFFFFFFF" android:textSize="16sp" android:textStyle="bold" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
-        android:gravity="center" android:text="Widget'ın dolması için uygulamayı bir kez aç" android:textColor="#CCFFFFFF" android:textSize="13sp" />
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg">
+    <ImageView android:layout_width="96dp" android:layout_height="96dp" android:layout_gravity="bottom|end" android:layout_marginEnd="-14dp" android:layout_marginBottom="-18dp" android:alpha="0.10" android:src="@drawable/wo_star" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="14dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="db İslam" android:textColor="#FFFFFFFF" android:textSize="16sp" android:textStyle="bold" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="Widget'ın dolması için uygulamayı bir kez aç" android:textColor="#CCFFFFFF" android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>

@@ -5,6 +5,7 @@
     android:targetCellWidth="2" android:targetCellHeight="1"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_siradaki"
+    android:previewImage="@drawable/wp_siradaki"
     android:previewLayout="@layout/widget_siradaki"
     android:description="@string/w_siradaki_desc"
     android:resizeMode="horizontal|vertical"

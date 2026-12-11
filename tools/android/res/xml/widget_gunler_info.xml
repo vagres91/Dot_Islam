@@ -5,6 +5,7 @@
     android:targetCellWidth="3" android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_gunler"
+    android:previewImage="@drawable/wp_gunler"
     android:previewLayout="@layout/widget_gunler"
     android:description="@string/w_gunler_desc"
     android:resizeMode="horizontal|vertical"

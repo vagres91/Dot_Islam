@@ -1,55 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="12dp">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="Mübarek günler" android:textColor="#FFF2D27A" android:textSize="12sp" android:textStyle="bold" />
-    <LinearLayout android:id="@+id/w_r0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:id="@+id/w_e0" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="Miraç Kandili" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
-            <TextView android:id="@+id/w_s0" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="4 Ocak Pazartesi akşamı" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg">
+    <ImageView android:layout_width="120dp" android:layout_height="120dp" android:layout_gravity="bottom|end" android:layout_marginEnd="-14dp" android:layout_marginBottom="-18dp" android:alpha="0.08" android:src="@drawable/wo_star" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/wi_gunler" />
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:maxLines="1" android:text="Mübarek Günler" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" android:letterSpacing="0.03" />
+            
         </LinearLayout>
-        <TextView android:id="@+id/w_g0" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
-            android:text="24 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
-    </LinearLayout>
-    <LinearLayout android:id="@+id/w_r1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:id="@+id/w_e1" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="Berat Kandili" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
-            <TextView android:id="@+id/w_s1" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="22 Ocak Cuma akşamı" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+        <LinearLayout android:id="@+id/w_r0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:layout_width="4dp" android:layout_height="22dp" android:layout_marginEnd="8dp" android:background="@drawable/widget_gold_pill" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_e0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Miraç Kandili" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w_s0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="4 Ocak Pazartesi akşamı" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_g0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_now" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:text="24 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
-        <TextView android:id="@+id/w_g1" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
-            android:text="42 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
-    </LinearLayout>
-    <LinearLayout android:id="@+id/w_r2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:id="@+id/w_e2" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="Ramazan" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
-            <TextView android:id="@+id/w_s2" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="8 Şubat Pazartesi" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+        <LinearLayout android:id="@+id/w_r1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:layout_width="4dp" android:layout_height="22dp" android:layout_marginEnd="8dp" android:background="@drawable/widget_gold_pill" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_e1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Berat Kandili" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w_s1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="22 Ocak Cuma akşamı" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_g1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_now" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:text="42 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
-        <TextView android:id="@+id/w_g2" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
-            android:text="59 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
-    </LinearLayout>
-    <LinearLayout android:id="@+id/w_r3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:id="@+id/w_e3" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="Ramazan Bayramı" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
-            <TextView android:id="@+id/w_s3" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:text="9 Mart Salı" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+        <LinearLayout android:id="@+id/w_r2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:layout_width="4dp" android:layout_height="22dp" android:layout_marginEnd="8dp" android:background="@drawable/widget_gold_pill" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_e2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Ramazan" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w_s2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="8 Şubat Pazartesi" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_g2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_now" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:text="59 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
-        <TextView android:id="@+id/w_g3" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
-            android:text="88 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
+        <LinearLayout android:id="@+id/w_r3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:layout_width="4dp" android:layout_height="22dp" android:layout_marginEnd="8dp" android:background="@drawable/widget_gold_pill" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_e3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Ramazan Bayramı" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/w_s3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="9 Mart Salı" android:textColor="#BFFFFFFF" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_g3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_now" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:text="88 gün" android:textColor="#FFF2D27A" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>
