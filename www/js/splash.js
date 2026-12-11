@@ -44,14 +44,22 @@
   async function runUpdate(u) {
     updating = true;
     // halka dönmeye devam etsin
+    // halka: önce yerinde döner, indirme başlayınca yüzdeye göre dolar
+    const rg = $s('#spRing');
     ring.cancel();
-    $s('#spRing').classList.add('spin-ring');
+    $s('#spTrack').setAttribute('opacity', '.25');
+    rg.classList.add('spin-ring');
+    const setPct = p => {
+      if (rg.classList.contains('spin-ring')) { rg.classList.remove('spin-ring'); rg.classList.add('prog'); rg.style.strokeDashoffset = 88; rg.getBoundingClientRect(); }
+      rg.style.strokeDashoffset = (88 * (1 - Math.max(0, Math.min(100, p)) / 100)).toFixed(1);
+    };
     msg('Güncelleme var, indiriliyor…');
     const P = window.Capacitor.Plugins.AppUpdater;
     try {
-      const h = await P.addListener('progress', e => msg(`Güncelleme indiriliyor… %${e.pct}`));
+      const h = await P.addListener('progress', e => { if (e.pct >= 0) { setPct(e.pct); msg(`Güncelleme indiriliyor… %${e.pct}`); } });
       const r = await P.install({ url: u.url });
       h && h.remove && h.remove();
+      if (r.status === 'installing') setPct(100);
       if (r.status === 'permission') msg('Güncelleme için "bilinmeyen uygulamaları yükle" iznini ver, sonra uygulamayı yeniden aç.');
       else msg('Kurulum ekranı açılıyor…');
       setTimeout(() => { updating = false; hide(); }, 4000);
