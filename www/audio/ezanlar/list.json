@@ -1,0 +1,64 @@
+[
+ {
+  "id": "01",
+  "ad": "Ezan 1",
+  "title": "File:The Adhan - Muslim Call to Prayer - Aaqib Azeez.mp3",
+  "artist": "Atcovi",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AThe_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3"
+ },
+ {
+  "id": "02",
+  "ad": "Ezan 2",
+  "title": "File:Call to prayer by Sabah Fakhry.mp3",
+  "artist": "Sabah Fakhri",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File%3ACall_to_prayer_by_Sabah_Fakhry.mp3",
+  "dur": 158
+ },
+ {
+  "id": "03",
+  "ad": "Ezan 3",
+  "title": "File:Sivastopol Marşı - 19th Century Turkish Military Music.opus",
+  "artist": "Rifat Bey",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File%3ASivastopol_Mar%C5%9F%C4%B1_-_19th_Century_Turkish_Military_Music.opus",
+  "dur": 192
+ },
+ {
+  "id": "04",
+  "ad": "Ezan 4",
+  "title": "File:Athan during Ramadan 2.wav",
+  "artist": "daSupremo",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AAthan_during_Ramadan_2.wav",
+  "dur": 84
+ },
+ {
+  "id": "05",
+  "ad": "Ezan 5",
+  "title": "File:Azan.ogg",
+  "artist": "Andrewler",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AAzan.ogg",
+  "dur": 183
+ },
+ {
+  "id": "06",
+  "ad": "Ezan 6",
+  "title": "File:Beautiful adhan.ogg",
+  "artist": "Adam-synagda",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File%3ABeautiful_adhan.ogg",
+  "dur": 154
+ },
+ {
+  "id": "07",
+  "ad": "Ezan 7",
+  "title": "File:Adhan.ogg",
+  "artist": "Aishatu98",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AAdhan.ogg",
+  "dur": 42
+ }
+]
