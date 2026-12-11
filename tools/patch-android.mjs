@@ -74,7 +74,7 @@ android {
 writeFileSync(gr, g);
 writeFileSync('www/version.json', JSON.stringify({ build: +run, name }));
 // Google ile giriş (profil eşitleme): firebase/google-services.json varsa Firebase'i bağla
-if (existsSync('firebase/google-services.json')) {
+if (existsSync('node_modules/@capacitor-firebase/authentication') && existsSync('firebase/google-services.json')) {
   copyFileSync('firebase/google-services.json', 'android/app/google-services.json');
   const gs = JSON.parse(readFileSync('firebase/google-services.json', 'utf8'));
   const vg = 'android/variables.gradle';

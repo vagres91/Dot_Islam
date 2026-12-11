@@ -93,7 +93,7 @@ jobs:
       - name: Capacitor Android projesi
         run: |
           npm install --no-audit --no-fund
-          if [ -s firebase/google-services.json ]; then npm install --no-audit --no-fund --legacy-peer-deps @capacitor-firebase/authentication@^7.0.0; fi
+          if node tools/firebase-ok.mjs; then npm install --no-audit --no-fund --legacy-peer-deps @capacitor-firebase/authentication@^7.0.0; fi
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#0b6b3a' --iconBackgroundColorDark '#0b6b3a' --splashBackgroundColor '#0b6b3a' --splashBackgroundColorDark '#08311d'
           node tools/patch-android.mjs
