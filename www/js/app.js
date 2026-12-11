@@ -134,8 +134,7 @@ function render() {
 function vHome() {
   const ev = upcomingDays(), first = ev[0], np = nextPrayer(), h = hijri(today0());
   const vi = ay(dailyIndex());
-  const dn = Math.floor((today0().getTime() - new Date(2026, 0, 1).getTime()) / DAY), hn = ((dn * 7) % HADIS.length + HADIS.length) % HADIS.length;
-  const dh = { ...HADIS[hn], n: hn };
+  const dh = dailyHadis(0);
   const name = S.name ? ' ' + esc(S.name) : '';
   const friday = new Date().getDay() === 5 ? '<div class="count">Hayırlı cumalar</div>' : '';
   return `
@@ -318,12 +317,16 @@ function vSettings() {
   <div class="field"><label for="trs">Meal yazı boyutu: <span id="trsv">${S.trSize}</span></label><input id="trs" type="range" min="14" max="26" value="${S.trSize}"></div>
   <div class="field"><span class="lab">Namaz vakti bildirimleri</span>
     <label class="opt"><input type="checkbox" id="nOn" ${S.notif.on ? 'checked' : ''}><span>Vakit girince bildirim gönder<small>İnternet gerekmez, 14 gün ileriye kurulur</small></span></label>
-    <div class="radios" style="margin-top:8px">${[['ezan', 'Ezan sesi'], ['default', 'Varsayılan ses']].map(([k, t]) => `<label><input type="radio" name="nSnd" value="${k}" ${S.notif.sound === k ? 'checked' : ''}>${t}</label>`).join('')}</div>
     <div class="radios" style="margin-top:8px">${KEYS.map(k => `<label style="flex:1 1 30%"><input type="checkbox" data-nk="${k}" ${S.notif.keys[k] ? 'checked' : ''}>${P.adlar[k]}</label>`).join('')}</div>
-    <div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="btn ghost" data-act="ezanplay">${ic('play')}Ezanı dinle</button><button class="btn ghost" data-act="ntest">Deneme bildirimi</button><button class="btn ghost" data-act="exact" id="exactBtn" hidden>Tam zamanında bildirim izni</button></div>
+    <span class="lab" style="margin-top:14px">Bildirim sesi</span>
+    <div class="opts">${[{ id: 'default', ad: 'Varsayılan bildirim sesi' }, ...EZANLAR].map(e => `<label class="opt"><input type="radio" name="nSnd" value="${e.id}" ${S.notif.sound === e.id ? 'checked' : ''}><span>${esc(e.ad)}${e.artist || e.license ? `<small>${esc([e.artist, e.license].filter(Boolean).join(' · '))}</small>` : ''}</span>${e.id !== 'default' ? `<button class="play" data-ezprev="${e.id}" aria-label="Dinle">${ic('play')}</button>` : ''}</label>`).join('')}</div>
+    <label class="opt" style="margin-top:12px"><input type="checkbox" id="kOn" ${S.notif.kacir.on ? 'checked' : ''}><span>Vakit çıkmadan önce hatırlat<small>Örnek: "Öğle vaktinin çıkmasına ${S.notif.kacir.dk} dk kaldı"</small></span></label>
+    <div class="radios" style="margin-top:8px">${[15, 30, 45, 60].map(m => `<label><input type="radio" name="kDk" value="${m}" ${S.notif.kacir.dk === m ? 'checked' : ''}>${m} dk</label>`).join('')}</div>
+    <label class="opt" style="margin-top:12px"><input type="checkbox" id="lockOn" ${S.lock ? 'checked' : ''}><span>Kilit ekranında sıradaki vakit<small>Geri sayımlı sabit bildirim, her telefonda kilit ekranında görünür</small></span></label>
+    <div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="btn ghost" data-act="ntest">Deneme bildirimi</button><button class="btn ghost" data-act="exact" id="exactBtn" hidden>Tam zamanında bildirim izni</button></div>
   </div>
   <div class="field"><span class="lab">Konum</span><div class="card loc" style="padding:10px 14px">${ic('pin')}<b>${esc(S.loc.name)}</b><button class="btn ghost" data-act="city">Değiştir</button></div></div>
-  <p class="note">Dot İslam <span id="ver"></span> · Kuran metni ve meal: alquran.cloud (Diyanet İşleri meali) · Sesler: islamic.network</p>`;
+  <p class="note">Dot İslam <span id="ver"></span> · Kuran metni ve meal: alquran.cloud (Diyanet İşleri meali) · Sesler: islamic.network, quran.com · Ezan kayıtları: Wikimedia Commons (özgür lisanslı) · Hadisler: hadith-api</p>`;
 }
 function bindSettings() {
   fetch('version.json').then(r => r.json()).then(v => { const e = $('#ver'); if (e && v.build) e.textContent = 'v' + (v.name || '1.0.' + v.build); }).catch(() => {});
@@ -333,6 +336,9 @@ function bindSettings() {
   $('#nOn').addEventListener('change', e => { S.notif.on = e.target.checked; saveS(); scheduleNotifs(true); });
   view.querySelectorAll('input[name=nSnd]').forEach(r => r.addEventListener('change', () => { S.notif.sound = r.value; saveS(); scheduleNotifs(); }));
   view.querySelectorAll('[data-nk]').forEach(c => c.addEventListener('change', () => { S.notif.keys[c.dataset.nk] = c.checked; saveS(); scheduleNotifs(); }));
+  $('#kOn').addEventListener('change', e => { S.notif.kacir.on = e.target.checked; saveS(); scheduleNotifs(); });
+  view.querySelectorAll('input[name=kDk]').forEach(r => r.addEventListener('change', () => { S.notif.kacir.dk = +r.value; saveS(); scheduleNotifs(); }));
+  $('#lockOn').addEventListener('change', e => { S.lock = e.target.checked; saveS(); pushWidgets(); });
   exactAlarmState().then(st => { const b = $('#exactBtn'); if (b) b.hidden = st === 'granted'; });
   $('#meal').addEventListener('change', e => { S.meal = e.target.checked; saveS(); });
   $('#ars').addEventListener('input', e => { S.arSize = +e.target.value; $('#arsv').textContent = S.arSize; saveS(); setSizes(); });
@@ -343,13 +349,51 @@ function setSizes() {
   document.documentElement.style.setProperty('--trs', S.trSize + 'px');
 }
 
+// ================== WIDGET'LAR ==================
+// Widget'lar için 31 günlük veri (vakitler, günün ayeti/hadisi, mübarek günler) telefona yazılır; internet gerekmez.
+const p2 = n => String(n).padStart(2, '0');
+const ymdLocal = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+function dailyHadis(offset = 0) {
+  const dn = Math.floor((today0().getTime() - new Date(2026, 0, 1).getTime()) / DAY) + offset, n = ((dn * 7) % HADIS.length + HADIS.length) % HADIS.length;
+  return { ...HADIS[n], n };
+}
+function pushWidgets() {
+  const W = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins.Widgets;
+  if (!W) return;
+  try {
+    const tz = locTz(), days = [], daily = [], hadis = [];
+    for (let k = 0; k <= 30; k++) {
+      const t = timesFor(k), [y, m, d] = ymdIn(new Date(Date.now() + k * DAY), tz);
+      days.push({ ymd: `${y}-${p2(m)}-${p2(d)}`, t: KEYS.map(x => t[x]), s: KEYS.map(x => fmtT(t[x])) });
+      const dt = new Date(today0().getTime() + k * DAY), v = ay(dailyIndex(k)), h = dailyHadis(k);
+      daily.push({ ymd: ymdLocal(dt), ar: v.ar, tr: v.tr, ref: `${sname(v.s)} Suresi, ${v.a}. ayet` });
+      hadis.push({ ymd: ymdLocal(dt), t: h.t, k: h.k });
+    }
+    const events = upcomingDays().slice(0, 8).map(e => ({ ad: e.ad, ymd: ymdLocal(e.date), tarih: trDate(e.date, { day: 'numeric', month: 'long', weekday: 'long' }) + (e.gece ? ' akşamı' : '') }));
+    const data = { city: S.loc.name, names: KEYS.map(k => P.adlar[k]), yon: KEYS.map(k => P.yon[k]), days, daily, hadis, events, lock: !!S.lock, at: Date.now() };
+    W.setData({ json: JSON.stringify(data) }).catch(() => {});
+  } catch (e) { console.warn('widget', e); }
+}
+
 // ================== NAMAZ VAKTİ BİLDİRİMLERİ ==================
 // Vakitler telefonda hesaplanır; önümüzdeki 14 günün bildirimleri cihaza kurulur (internet gerekmez).
 const LN = () => window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null;
-S.notif = Object.assign({ on: true, sound: 'ezan', keys: { imsak: true, gunes: false, ogle: true, ikindi: true, aksam: true, yatsi: true } }, S.notif || {});
+S.notif = Object.assign({ on: true, sound: '01', keys: { imsak: true, gunes: false, ogle: true, ikindi: true, aksam: true, yatsi: true } }, S.notif || {});
+if (S.notif.sound === 'ezan') S.notif.sound = '01';
+S.notif.kacir = Object.assign({ on: true, dk: 30 }, S.notif.kacir || {});
+if (S.lock == null) S.lock = true;
+// Ezan sesleri (Wikimedia Commons, özgür lisanslı). 01 = ilk ezan (audio/ezan.ogg, res/raw/ezan.ogg)
+let EZANLAR = [{ id: '01', ad: 'Ezan 1' }];
+fetch('audio/ezanlar/list.json').then(r => r.ok ? r.json() : null).then(j => { if (Array.isArray(j) && j.length) { EZANLAR = j; if (!EZANLAR.some(e => e.id === S.notif.sound) && S.notif.sound !== 'default') S.notif.sound = '01'; if (tab === 'settings') render(); } }).catch(() => {});
+const ezanFile = id => id === '01' ? 'ezan.ogg' : `ezan_${id}.ogg`;
+const ezanUrl = id => id === '01' ? 'audio/ezan.ogg' : `audio/ezanlar/ezan_${id}.ogg`;
+const ezanChannel = id => id === '01' ? 'ezan_v1' : `ezan_${id}_v1`;
+const KACIR = { imsak: 'gunes', ogle: 'ikindi', ikindi: 'aksam', aksam: 'yatsi', yatsi: 'imsak' };
+const VAKIT_ADI = { imsak: 'Sabah namazı', ogle: 'Öğle', ikindi: 'İkindi', aksam: 'Akşam', yatsi: 'Yatsı' };
 const NOTIF_DAYS = 14;
 let notifBusy = false;
 async function scheduleNotifs(ask) {
+  pushWidgets();
   const L = LN(); if (!L || notifBusy) return;
   notifBusy = true;
   try {
@@ -358,8 +402,10 @@ async function scheduleNotifs(ask) {
     const pend = await L.getPending();
     if (pend.notifications?.length) await L.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
     if (!S.notif.on || perm.display !== 'granted') return;
-    await L.createChannel({ id: 'ezan_v1', name: 'Ezan sesiyle vakit', description: 'Namaz vakti girince ezan sesi', importance: 5, sound: 'ezan.ogg', vibration: true, visibility: 1 });
+    const snd = S.notif.sound;
+    if (snd !== 'default') { const e = EZANLAR.find(x => x.id === snd) || { ad: 'Ezan' }; await L.createChannel({ id: ezanChannel(snd), name: `Ezan sesiyle vakit (${e.ad})`, description: 'Namaz vakti girince ezan sesi', importance: 5, sound: ezanFile(snd), vibration: true, visibility: 1 }); }
     await L.createChannel({ id: 'vakit_v1', name: 'Vakit (varsayılan ses)', description: 'Namaz vakti girince varsayılan bildirim sesi', importance: 4, vibration: true, visibility: 1 });
+    if (S.notif.kacir.on) await L.createChannel({ id: 'kacir_v1', name: 'Vakit çıkıyor uyarısı', description: 'Vakit çıkmadan önce hatırlatma', importance: 4, vibration: true, visibility: 1 });
     const now = Date.now(), list = [];
     for (let k = 0; k < NOTIF_DAYS; k++) {
       const t = timesFor(k);
@@ -371,9 +417,21 @@ async function scheduleNotifs(ask) {
           title: key === 'gunes' ? 'Güneş doğdu' : `${ad} vakti`,
           body: key === 'gunes' ? `${S.loc.name} · ${fmtT(t[key])} · Kerahat vakti başladı` : `${S.loc.name} için ${ad} vakti girdi · ${fmtT(t[key])}`,
           schedule: { at: new Date(t[key]), allowWhileIdle: true },
-          channelId: S.notif.sound === 'ezan' && key !== 'gunes' ? 'ezan_v1' : 'vakit_v1',
+          channelId: S.notif.sound !== 'default' && key !== 'gunes' ? ezanChannel(S.notif.sound) : 'vakit_v1',
           smallIcon: 'ic_stat_name', iconColor: '#0b6b3a'
         });
+        // Vakit çıkıyor: vaktin bitmesine X dk kala
+        const end = KACIR[key];
+        if (S.notif.kacir.on && end) {
+          const te = key === 'yatsi' ? timesFor(k + 1).imsak : t[end], at = te - S.notif.kacir.dk * 60000;
+          if (at > now + 30000 && at > t[key]) list.push({
+            id: 3000 + k * 10 + j,
+            title: `${VAKIT_ADI[key]} vakti çıkıyor`,
+            body: `${VAKIT_ADI[key]} vaktinin çıkmasına ${S.notif.kacir.dk} dk kaldı · ${P.adlar[end]} ${fmtT(te)}`,
+            schedule: { at: new Date(at), allowWhileIdle: true },
+            channelId: 'kacir_v1', smallIcon: 'ic_stat_name', iconColor: '#0b6b3a'
+          });
+        }
       });
     }
     if (list.length) await L.schedule({ notifications: list });
@@ -391,7 +449,7 @@ async function testNotif() {
   if (perm.display !== 'granted') perm = await L.requestPermissions();
   if (perm.display !== 'granted') return toast('Bildirim izni verilmedi');
   await scheduleNotifs();
-  await L.schedule({ notifications: [{ id: 999, title: 'Öğle vakti (deneme)', body: `${S.loc.name} için deneme bildirimi`, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }, channelId: S.notif.sound === 'ezan' ? 'ezan_v1' : 'vakit_v1' }] });
+  await L.schedule({ notifications: [{ id: 999, title: 'Öğle vakti (deneme)', body: `${S.loc.name} için deneme bildirimi`, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }, channelId: S.notif.sound !== 'default' ? ezanChannel(S.notif.sound) : 'vakit_v1' }] });
   toast('5 saniye içinde deneme bildirimi gelecek');
 }
 
@@ -898,6 +956,7 @@ document.addEventListener('click', async e => {
   else if (d.act === 'city') openCity();
   else if (d.act === 'ntest') testNotif();
   else if (d.act === 'exact') { try { await LN()?.changeExactNotificationSetting(); } catch {} }
+  else if (d.ezprev) { e.preventDefault(); stopAudio(); const was = b.dataset.on; view.querySelectorAll('[data-ezprev]').forEach(x => { delete x.dataset.on; x.innerHTML = ic('play'); }); if (was) { audio.pause(); return; } try { audio.src = ezanUrl(d.ezprev); await audio.play(); b.dataset.on = '1'; b.innerHTML = ic('pause'); audio.onended = () => { delete b.dataset.on; b.innerHTML = ic('play'); }; } catch { toast(LAB ? 'Önizlemede ses çalmıyor, APK\'da çalışır' : 'Ezan sesi çalınamadı'); } }
   else if (d.act === 'ezanplay') { stopAudio(); try { audio.src = 'audio/ezan.ogg'; await audio.play(); toast('Ezan çalıyor, durdurmak için tekrar bas'); b.dataset.act = 'ezanstop'; } catch { toast(LAB ? 'Önizlemede ses çalmıyor, APK\'da çalışır' : 'Ezan sesi çalınamadı'); } }
   else if (d.act === 'ezanstop') { audio.pause(); b.dataset.act = 'ezanplay'; }
 });

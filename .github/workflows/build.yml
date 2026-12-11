@@ -53,12 +53,19 @@ jobs:
             ls -la assets/ezan.ogg
           fi
           mkdir -p www/audio && cp assets/ezan.ogg www/audio/ezan.ogg
+          if [ ! -s assets/ezanlar/list.json ]; then
+            which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+            node tools/fetch-adhans.mjs || echo "ezan araması başarısız"
+            bash tools/convert-adhans.sh || echo "ezan dönüştürme başarısız"
+            find assets/ezanlar -name 'src-*' -delete
+          fi
+          mkdir -p www/audio/ezanlar && cp assets/ezanlar/*.ogg assets/ezanlar/list.json www/audio/ezanlar/ 2>/dev/null || true
 
       - name: Veriyi repoya kaydet
         run: |
           git config user.name "dot-islam-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add www/data www/fonts www/js/vendor www/audio assets/ezan.ogg assets/ezan-source.json
+          git add www/data www/fonts www/js/vendor www/audio assets/ezan.ogg assets/ezan-source.json assets/ezanlar
           if ! git diff --cached --quiet; then
             git commit -m "Kuran verisi ve fontlar [skip ci]"
             git push

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_vakitler_desc">Namaz vakitleri ve sıradaki vakte kalan süre</string>
+    <string name="w_siradaki_desc">Sıradaki vakte geri sayım</string>
+    <string name="w_ayet_desc">Her gün yeni bir ayet</string>
+    <string name="w_hadis_desc">Her gün yeni bir hadis</string>
+    <string name="w_gunler_desc">Yaklaşan kandiller, Ramazan ve bayramlar</string>
+</resources>

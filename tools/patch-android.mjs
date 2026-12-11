@@ -1,5 +1,5 @@
 // cap add android sonrası: izinler, güncelleme eklentisi, sürüm bilgisi
-import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, cpSync, readdirSync } from 'node:fs';
 const run = process.env.GITHUB_RUN_NUMBER || '1';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const [maj, min, pat] = pkg.version.split('.').map(Number);
@@ -11,7 +11,17 @@ const perms = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'REQUEST_INSTAL
   .filter(p => !x.includes(p))
   .map(p => `    <uses-permission android:name="android.permission.${p}" />`).join('\n');
 if (perms) x = x.replace('</manifest>', perms + '\n</manifest>');
+// Widget'lar (ana ekran + izin veren cihazlarda kilit ekranı) ve yenileme alıcısı
+const W = [['Vakitler', 'Namaz vakitleri', 'vakitler'], ['Siradaki', 'Sıradaki vakit', 'siradaki'], ['Ayet', 'Günün Ayeti', 'ayet'], ['Hadis', 'Günün Hadisi', 'hadis'], ['Gunler', 'Mübarek günler', 'gunler']];
+if (!x.includes('DotWidgets$')) {
+  const rc = W.map(([c, l, r]) => `        <receiver android:name=".DotWidgets$${c}" android:exported="false" android:label="${l}">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_${r}_info" />
+        </receiver>`).join('\n') + `\n        <receiver android:name=".DotWidgets$Tick" android:exported="false" />\n`;
+  x = x.replace('</application>', rc + '    </application>');
+}
 writeFileSync(mf, x);
+cpSync('tools/android/res', 'android/app/src/main/res', { recursive: true });
 
 // FileProvider yolları (önbellekteki update.apk paylaşılabilsin)
 mkdirSync('android/app/src/main/res/xml', { recursive: true });
@@ -23,6 +33,7 @@ if (!x.includes('androidx.core.content.FileProvider')) throw new Error('Manifest
 // Eklenti
 const pkgDir = 'android/app/src/main/java/com/dotislam/app';
 copyFileSync('tools/android/AppUpdaterPlugin.java', pkgDir + '/AppUpdaterPlugin.java');
+for (const f of ['WidgetsPlugin.java', 'DotWidgets.java']) copyFileSync('tools/android/' + f, pkgDir + '/' + f);
 writeFileSync(pkgDir + '/MainActivity.java', `package com.dotislam.app;
 
 import android.os.Bundle;
@@ -32,6 +43,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(WidgetsPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
@@ -51,4 +63,5 @@ for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
 mkdirSync('android/app/src/main/res/raw', { recursive: true });
 if (existsSync('assets/ezan.ogg')) copyFileSync('assets/ezan.ogg', 'android/app/src/main/res/raw/ezan.ogg');
 else console.warn('UYARI: assets/ezan.ogg yok');
+if (existsSync('assets/ezanlar')) for (const f of readdirSync('assets/ezanlar')) if (/^ezan_\d+\.ogg$/.test(f)) copyFileSync('assets/ezanlar/' + f, 'android/app/src/main/res/raw/' + f);
 console.log('android yamalandı, build', run, name);

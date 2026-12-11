@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_paper" android:orientation="vertical" android:padding="14dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
+        android:text="Günün Hadisi" android:textColor="#FFA07A22" android:textSize="12sp" android:textStyle="bold" />
+    <TextView android:id="@+id/w_tr" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp"
+        android:ellipsize="end" android:gravity="center" android:maxLines="6" android:fontFamily="serif"
+        android:text="Temizlik imanın yarısıdır." android:textColor="#FF3D2F17" android:textSize="15sp" />
+    <TextView android:id="@+id/w_ref" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
+        android:text="Müslim, 223" android:textColor="#FF7A6640" android:textSize="12sp" />
+</LinearLayout>
