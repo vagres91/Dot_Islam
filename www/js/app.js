@@ -383,7 +383,7 @@ function openAyah(i) {
   });
   $('#nd')?.addEventListener('click', () => { delete notes[v.ref]; store.set('notes', notes); closeSheet(); toast('Not silindi'); refreshNotes(); });
 }
-function refreshNotes() { if (readerOpen) showPage(curPage, true); else render(); }
+function refreshNotes() { pagCache.clear(); if (readerOpen) showPage(curPage, true); else render(); }
 
 // ================== NAVİGASYON (geri tuşu) ==================
 const navStack = [];
@@ -400,81 +400,117 @@ addEventListener('popstate', () => {
 let readerOpen = false, curPage = 1, flipping = null;
 const book = $('#book');
 
-function pageHTML(p) {
-  const ids = pages[p] || [];
-  let h = '', flow = [];
-  const flush = () => { if (flow.length) { h += `<p class="flow" style="font-size:var(--ars)">${flow.join(' ')}</p>`; flow = []; } };
-  const meal = S.meal;
-  for (const i of ids) {
+// Bir mushaf sayfasının içerik blokları (ekrana sığacak şekilde ekran sayfalarına bölünür)
+function pageBlocks(p) {
+  const out = [];
+  for (const i of pages[p] || []) {
     const v = ay(i), hn = notes[v.ref] ? `<svg class="nmark" aria-label="not var"><use href="#i-edit"/></svg>` : '';
     if (v.a === 1) {
-      flush();
       const s = Q.surahs[v.s - 1];
-      h += `<div class="sh"><span class="sa">${esc(s.ar)}</span><b>${esc(sname(v.s))} Suresi</b><small>${s.t} · ${s.c} ayet</small></div>`;
-      if (v.s !== 1 && v.s !== 9) h += `<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
+      out.push({ t: 'blk', html: `<div class="sh"><span class="sa">${esc(s.ar)}</span><b>${esc(sname(v.s))} Suresi</b><small>${s.t} · ${s.c} ayet</small></div>` });
+      if (v.s !== 1 && v.s !== 9) out.push({ t: 'blk', html: `<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>` });
     }
-    const cls = playing && playIdx === i ? ' playing' : '';
-    if (meal) h += `<div class="ay blk${cls}" data-i="${i}">${hn}<p class="ar" style="font-size:var(--ars)">${esc(v.ar)} <span class="an">${arNum(v.a)}</span></p><p class="tr" style="font-size:var(--trs)"><b>${v.a}</b>${esc(v.tr)}</p></div>`;
-    else flow.push(`<span class="ay${cls}" data-i="${i}">${esc(v.ar)} <span class="an">${arNum(v.a)}</span>${hn}</span>`);
+    if (S.meal) out.push({ t: 'blk', html: `<div class="ay blk" data-i="${i}">${hn}<p class="ar" style="font-size:var(--ars)">${esc(v.ar)} <span class="an">${arNum(v.a)}</span></p><p class="tr" style="font-size:var(--trs)"><b>${v.a}</b>${esc(v.tr)}</p></div>` });
+    else out.push({ t: 'inl', html: `<span class="ay" data-i="${i}">${esc(v.ar)} <span class="an">${arNum(v.a)}</span>${hn}</span> ` });
   }
-  flush();
-  const first = ids.length ? ay(ids[0]) : null;
-  return `<div class="pghead"><span>${first ? first.juz + '. Cüz' : ''}</span><span>${first ? esc(sname(first.s)) : ''}</span></div>${h}<div class="pgfoot">— ${p} —</div>`;
+  return out;
 }
+const headHTML = p => { const f = pages[p] ? ay(pages[p][0]) : null; return `<div class="pghead"><span>${f ? f.juz + '. Cüz' : ''}</span><span>${f ? esc(sname(f.s)) : ''}</span></div>`; };
+const footHTML = (p, k, n) => `<div class="pgfoot">— ${p}${n > 1 ? ` · ${k + 1}/${n}` : ''} —</div>`;
+
+// Ölçerek ekran sayfalarına böl (kaydırma yok, sadece sayfa çevirme)
+const pagCache = new Map();
+let meas = null;
+function paginate(p, W, H) {
+  const key = [p, W, H, S.meal, S.arSize, S.trSize].join('|');
+  if (pagCache.has(key)) return pagCache.get(key);
+  if (!meas) { meas = document.createElement('div'); meas.className = 'mp measure'; meas.innerHTML = '<div class="pg"></div>'; $('#reader').append(meas); }
+  meas.style.width = W + 'px'; meas.style.height = H + 'px';
+  const pg = meas.firstChild;
+  const screens = [];
+  let body, flowEl, count;
+  const reset = () => { pg.innerHTML = headHTML(p) + '<div class="pbody"></div>' + footHTML(p, 0, 2); body = pg.querySelector('.pbody'); flowEl = null; count = 0; };
+  const fits = () => pg.scrollHeight <= pg.clientHeight + 1;
+  const close = (tall) => screens.push({ p, body: body.innerHTML, ids: [...body.querySelectorAll('[data-i]')].map(e => +e.dataset.i), tall });
+  reset();
+  for (const b of pageBlocks(p)) {
+    if (b.t === 'blk') {
+      flowEl = null;
+      body.insertAdjacentHTML('beforeend', b.html);
+      if (!fits() && count) { body.lastElementChild.remove(); close(false); reset(); body.insertAdjacentHTML('beforeend', b.html); }
+    } else {
+      if (!flowEl) { flowEl = document.createElement('p'); flowEl.className = 'flow'; flowEl.style.fontSize = 'var(--ars)'; body.append(flowEl); }
+      flowEl.insertAdjacentHTML('beforeend', b.html);
+      if (!fits() && count) {
+        flowEl.lastElementChild.remove(); flowEl.lastChild?.nodeType === 3 && flowEl.lastChild.remove();
+        if (!flowEl.children.length) flowEl.remove();
+        close(false); reset();
+        flowEl = document.createElement('p'); flowEl.className = 'flow'; flowEl.style.fontSize = 'var(--ars)'; body.append(flowEl);
+        flowEl.insertAdjacentHTML('beforeend', b.html);
+      }
+    }
+    count++;
+  }
+  close(!fits());
+  screens.forEach((s, k) => { s.k = k; s.n = screens.length; });
+  pagCache.set(key, screens);
+  return screens;
+}
+
 // ---------- Sayfa çevirme: StPageFlip (MIT, github.com/Nodlik/StPageFlip) ----------
-// Mushaf sağdan açılır: kütüphanede sayfaları ters sırayla veriyoruz, böylece soldan sağa çekince sonraki sayfa gelir.
-let pf = null, win = [], pendingRebuild = false, flipDone = null;
-const R = 6; // mevcut sayfanın iki yanında hazır tutulan sayfa sayısı
-const curEl = () => book.querySelector(`.mp[data-p="${curPage}"]`);
-function setHeader(p) {
-  const f = pages[p] ? ay(pages[p][0]) : null;
-  $('#rSurah').textContent = f ? sname(f.s) : '';
-  $('#rInfo').textContent = f ? `Sayfa ${p} · ${f.juz}. Cüz` : '';
-  lastPage = p; store.set('lastPage', p);
+// Mushaf sağdan ciltlidir: kitap CSS ile aynalanır, böylece mevcut sayfa sol kenarından kalkıp sağa döner ve alttaki sonraki sayfa açılır.
+let pf = null, win = [], curS = 0, pendingRebuild = false, flipDone = null;
+const RP = 2; // mevcut mushaf sayfasının iki yanında hazırlanan mushaf sayfası
+const curEl = () => book.querySelector(`.mp[data-s="${curS}"]`);
+function setHeader() {
+  const s = win[curS]; if (!s) return;
+  const f = pages[s.p] ? ay(pages[s.p][0]) : null;
+  $('#rSurah').textContent = f ? sname(ay(s.ids[0] ?? pages[s.p][0]).s) : '';
+  $('#rInfo').textContent = f ? `Sayfa ${s.p}${s.n > 1 ? ` (${s.k + 1}/${s.n})` : ''} · ${f.juz}. Cüz` : '';
+  curPage = s.p; lastPage = s.p; store.set('lastPage', s.p);
 }
-function buildBook(p, scrollTop = 0) {
+// p: mushaf sayfası; opt.k: ekran sayfası sırası, opt.ayah: bu ayetin olduğu ekranı aç
+function buildBook(p, opt = {}) {
   if (pf) { try { pf.destroy(); } catch {} pf = null; }
-  book.innerHTML = '<div id="pfRoot"></div>';
+  book.innerHTML = '<div id="pfRoot" class="rtl"></div>';
   const root = $('#pfRoot');
-  win = [];
-  for (let q = p + R; q >= p - R; q--) if (validPage(q)) win.push(q);
-  root.innerHTML = win.map(q => `<div class="mp" data-p="${q}" data-density="soft"><div class="pg">${pageHTML(q)}</div></div>`).join('');
   const W = book.clientWidth, H = book.clientHeight;
-  curPage = p;
-  if (!window.St || !St.PageFlip) {             // kütüphane yoksa yalnız mevcut sayfayı göster
-    root.querySelectorAll('.mp').forEach(e => e.hidden = +e.dataset.p !== p);
-    return;
-  }
+  win = [];
+  for (let q = p - RP; q <= p + RP; q++) if (validPage(q)) win.push(...paginate(q, W, H));
+  let start = win.findIndex(s => s.p === p && s.k === (opt.k === -1 ? s.n - 1 : (opt.k || 0)));
+  if (opt.ayah != null) { const j = win.findIndex(s => s.ids.includes(opt.ayah)); if (j >= 0) start = j; }
+  if (start < 0) start = Math.max(0, win.findIndex(s => s.p === p));
+  curS = start;
+  root.innerHTML = win.map((s, j) => `<div class="mp" data-s="${j}" data-density="soft"><div class="pg${s.tall ? ' tall' : ''}">${headHTML(s.p)}<div class="pbody">${s.body}</div>${footHTML(s.p, s.k, s.n)}</div></div>`).join('');
+  setHeader();
+  if (!window.St || !St.PageFlip) { root.querySelectorAll('.mp').forEach(e => e.hidden = +e.dataset.s !== curS); return; }
   pf = new St.PageFlip(root, {
     width: W, height: H, size: 'stretch', minWidth: 200, maxWidth: 4000, minHeight: 200, maxHeight: 4000,
-    usePortrait: true, showCover: false, drawShadow: true, maxShadowOpacity: 0.55, flippingTime: 700,
-    mobileScrollSupport: true, swipeDistance: 20, disableFlipByClick: true, showPageCorners: true,
-    clickEventForward: true, startPage: win.indexOf(p), autoSize: true
+    usePortrait: true, showCover: false, drawShadow: true, maxShadowOpacity: 0.6, flippingTime: 750,
+    mobileScrollSupport: false, swipeDistance: 20, disableFlipByClick: true, showPageCorners: true,
+    clickEventForward: true, startPage: curS, autoSize: true, rtl: true
   });
-  pf.loadFromHTML(root.querySelectorAll(".mp"));
+  pf.loadFromHTML(root.querySelectorAll('.mp'));
   pf.on('flip', e => {
-    const q = win[e.data]; if (q == null) return;
-    curPage = q; setHeader(q); markPlaying();
-    const i = e.data;
-    if (i < 3 || i > win.length - 4) pendingRebuild = true;
+    curS = e.data; setHeader(); markPlaying();
+    if (curS < 2 || curS > win.length - 3) pendingRebuild = true;
     if (flipDone) { const d = flipDone; flipDone = null; setTimeout(d, 30); }
   });
   pf.on('changeState', e => {
     flipping = e.data === 'read' ? null : e.data;
-    if (e.data === 'read' && pendingRebuild) { pendingRebuild = false; setTimeout(() => { if (!flipping && readerOpen) buildBook(curPage); }, 60); }
+    if (e.data === 'read' && pendingRebuild) {
+      pendingRebuild = false;
+      setTimeout(() => { if (!flipping && readerOpen) { const s = win[curS]; buildBook(s.p, { k: s.k }); markPlaying(); } }, 80);
+    }
   });
-  const el = curEl(); if (el) el.querySelector('.pg').scrollTop = scrollTop;
+  markPlaying();
 }
-function showPage(p, keepScroll) {
-  const old = curEl(), st = keepScroll && old ? old.querySelector('.pg').scrollTop : 0;
-  buildBook(p, st);
-  setHeader(p);
-}
+function showPage(p, keep) { const s = keep && win[curS]; buildBook(p, s ? { k: s.k } : {}); }
 function finishAnim() {}
 function openReader(p, focusIdx) {
   readerOpen = true; $('#reader').hidden = false; applyTheme();
   $('#rMeal').setAttribute('aria-pressed', S.meal);
-  requestAnimationFrame(() => { showPage(p); if (focusIdx != null) scrollToAyah(focusIdx); });
+  requestAnimationFrame(() => { buildBook(p, { ayah: focusIdx }); if (focusIdx != null) scrollToAyah(focusIdx); });
   pushNav('reader');
 }
 function closeReader(fromPop) {
@@ -483,37 +519,41 @@ function closeReader(fromPop) {
   if (!fromPop) popNav('reader');
   if (tab === 'quran') render();
 }
+// Ayeti göster: gerekirse o ekran sayfasına geç, kısa süre vurgula
 function scrollToAyah(i, smooth) {
+  if (!win[curS]?.ids.includes(i)) goToAyah(i);
   const el = curEl()?.querySelector(`.ay[data-i="${i}"]`);
-  if (!el) return;
-  const pg = el.closest('.pg');
-  pg.scrollTo({ top: Math.max(0, el.offsetTop - pg.clientHeight / 3), behavior: smooth ? 'smooth' : 'auto' });
-  if (!smooth) { el.classList.add('sel'); setTimeout(() => el.classList.remove('sel'), 1600); }
+  if (el && !smooth) { el.classList.add('sel'); setTimeout(() => el.classList.remove('sel'), 1600); }
+}
+function goToAyah(i) {
+  const j = win.findIndex(s => s.ids.includes(i));
+  if (j === curS) return;
+  if (j === curS + 1 && pf && !flipping) return flip(1);
+  buildBook(Q.ayahs[i][2], { ayah: i });
 }
 const validPage = p => p >= 1 && p <= Q.maxPage && pages[p];
 function flip(dir, onDone) {
-  if (!pf || flipping || !validPage(curPage + dir)) return;
+  if (!pf || flipping || !win[curS + dir]) return;
   flipDone = onDone || null;
-  if (dir > 0) pf.flipPrev('bottom'); else pf.flipNext('bottom');
+  if (dir > 0) pf.flipNext('bottom'); else pf.flipPrev('bottom');
 }
-let rsT;
-addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (readerOpen && !flipping) showPage(curPage, true); }, 250); });
+let rsT, lastWH = '';
+addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { const wh = book.clientWidth + 'x' + book.clientHeight; if (readerOpen && !flipping && wh !== lastWH) { lastWH = wh; showPage(curPage, true); } }, 250); });
 
-// Ayete dokunma: kaydırma/çevirme değilse menüyü aç
+// Ayete dokunma: çevirme değilse menüyü aç
 let tap = null;
 book.addEventListener('pointerdown', e => { tap = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
 book.addEventListener('pointerup', e => {
   if (!tap) return;
   const moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), dt = Date.now() - tap.t; tap = null;
   if (moved > 8 || dt > 500 || flipping) return;
-  const el = e.target.closest('.ay'); if (!el || !el.closest(`.mp[data-p="${curPage}"]`)) return;
+  const el = e.target.closest('.ay'); if (!el || !el.closest(`.mp[data-s="${curS}"]`)) return;
   el.classList.add('sel'); openAyah(+el.dataset.i);
 }, true);
 addEventListener('keydown', e => {
   if (!readerOpen || !$('#sheet').hidden) return;
   if (e.key === 'ArrowLeft') flip(1); else if (e.key === 'ArrowRight') flip(-1);
 });
-
 // ================== SES ==================
 const audio = $('#audio');
 let playIdx = null, playing = false, oneShot = false;
@@ -548,8 +588,8 @@ async function play(i, one) {
 function stopAudio() { audio.pause(); playing = false; playIdx = null; updatePlayer(); markPlaying(); }
 audio.addEventListener('ended', () => {
   if (oneShot || playIdx == null || playIdx + 1 >= Q.ayahs.length) return stopAudio();
-  const n = playIdx + 1, np = Q.ayahs[n][2];
-  if (readerOpen && np !== curPage && !flipping) flip(np > curPage ? 1 : -1, () => scrollToAyah(n, true));
+  const n = playIdx + 1;
+  if (readerOpen && !flipping) goToAyah(n);
   play(n);
 });
 audio.addEventListener('pause', () => { if (playIdx != null) { playing = !audio.paused; updatePlayer(); } });
@@ -557,8 +597,7 @@ audio.addEventListener('play', () => { playing = true; updatePlayer(); });
 function markPlaying() {
   document.querySelectorAll('.ay.playing').forEach(e => e.classList.remove('playing'));
   if (playIdx == null) return;
-  const el = curEl()?.querySelector(`.ay[data-i="${playIdx}"]`);
-  if (el) { el.classList.add('playing'); if (readerOpen && !flipping) scrollToAyah(playIdx, true); }
+  book.querySelectorAll(`.ay[data-i="${playIdx}"]`).forEach(e => e.classList.add('playing'));
 }
 function updatePlayer(loading) {
   const pl = $('#player');
@@ -571,7 +610,7 @@ function updatePlayer(loading) {
 }
 $('#plPP').addEventListener('click', () => { if (audio.paused) audio.play().catch(() => play(playIdx, oneShot)); else audio.pause(); });
 $('#plX').addEventListener('click', stopAudio);
-$('#plGo').addEventListener('click', () => { if (playIdx == null) return; const p = Q.ayahs[playIdx][2]; if (readerOpen) { showPage(p); scrollToAyah(playIdx); } else openReader(p, playIdx); });
+$('#plGo').addEventListener('click', () => { if (playIdx == null) return; const p = Q.ayahs[playIdx][2]; if (readerOpen) goToAyah(playIdx); else openReader(p, playIdx); });
 
 // ================== GENEL TIKLAMALAR ==================
 document.addEventListener('click', async e => {
@@ -596,7 +635,7 @@ document.addEventListener('click', async e => {
 });
 $('#scrim').addEventListener('click', () => closeSheet());
 $('#rBack').addEventListener('click', () => closeReader());
-$('#rMeal').addEventListener('click', () => { S.meal = !S.meal; saveS(); $('#rMeal').setAttribute('aria-pressed', S.meal); showPage(curPage); });
+$('#rMeal').addEventListener('click', () => { S.meal = !S.meal; saveS(); $('#rMeal').setAttribute('aria-pressed', S.meal); buildBook(curPage, { ayah: win[curS]?.ids[0] }); });
 $('#rTheme').addEventListener('click', () => {
   const dark = document.documentElement.dataset.theme === 'dark';
   S.theme = dark ? 'light' : 'dark'; saveS(); applyTheme();

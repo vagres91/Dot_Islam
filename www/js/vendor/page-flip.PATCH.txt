@@ -1,1 +1,3 @@
 Dot İslam yaması: portre modda flipPrev çalışmıyordu (x:10 sabit koordinat). x: render.getRect().left+10 yapıldı.
+Dot İslam yaması 2: rtl ayarı eklendi; kitap CSS ile aynalandığında fare/dokunma x koordinatı sağdan ölçülür (getMousePos).
+Dot İslam yaması 3: bırakınca çevirme eşiği sayfanın %40'ı (eskiden sayfanın tamamı) - stopMove.

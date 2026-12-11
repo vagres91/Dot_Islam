@@ -274,3 +274,12 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .stf__parent{touch-action:pan-y}
 .reader .bookwrap{padding-bottom:calc(14px + var(--safe-b))}
 .reader .book{bottom:calc(14px + var(--safe-b))}
+/* Mushaf yönü: kitap aynalanır, yazı geri çevrilir */
+#pfRoot.rtl{transform:scaleX(-1)}
+#pfRoot.rtl .mp .pg{transform:scaleX(-1)}
+.mp .pg{overflow:hidden;display:flex;flex-direction:column}
+.mp .pg.tall{overflow-y:auto}
+.mp .pbody{flex:1}
+.mp.measure{position:absolute!important;left:-10000px;top:0;visibility:hidden;pointer-events:none}
+.mp.measure .pg{position:absolute;inset:0}
+.pgfoot{margin-top:auto;padding-top:6px}
