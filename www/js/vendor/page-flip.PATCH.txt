@@ -1,0 +1,1 @@
+Dot İslam yaması: portre modda flipPrev çalışmıyordu (x:10 sabit koordinat). x: render.getRect().left+10 yapıldı.

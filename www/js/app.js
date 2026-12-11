@@ -246,14 +246,24 @@ function vSettings() {
   <div class="field"><label class="opt"><input type="checkbox" id="meal" ${S.meal ? 'checked' : ''}><span>Okurken Türkçe meali göster</span></label></div>
   <div class="field"><label for="ars">Arapça yazı boyutu: <span id="arsv">${S.arSize}</span></label><input id="ars" type="range" min="20" max="44" value="${S.arSize}"></div>
   <div class="field"><label for="trs">Meal yazı boyutu: <span id="trsv">${S.trSize}</span></label><input id="trs" type="range" min="14" max="26" value="${S.trSize}"></div>
+  <div class="field"><span class="lab">Namaz vakti bildirimleri</span>
+    <label class="opt"><input type="checkbox" id="nOn" ${S.notif.on ? 'checked' : ''}><span>Vakit girince bildirim gönder<small>İnternet gerekmez, 14 gün ileriye kurulur</small></span></label>
+    <div class="radios" style="margin-top:8px">${[['ezan', 'Ezan sesi'], ['default', 'Varsayılan ses']].map(([k, t]) => `<label><input type="radio" name="nSnd" value="${k}" ${S.notif.sound === k ? 'checked' : ''}>${t}</label>`).join('')}</div>
+    <div class="radios" style="margin-top:8px">${KEYS.map(k => `<label style="flex:1 1 30%"><input type="checkbox" data-nk="${k}" ${S.notif.keys[k] ? 'checked' : ''}>${P.adlar[k]}</label>`).join('')}</div>
+    <div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="btn ghost" data-act="ezanplay">${ic('play')}Ezanı dinle</button><button class="btn ghost" data-act="ntest">Deneme bildirimi</button><button class="btn ghost" data-act="exact" id="exactBtn" hidden>Tam zamanında bildirim izni</button></div>
+  </div>
   <div class="field"><span class="lab">Konum</span><div class="card loc" style="padding:10px 14px">${ic('pin')}<b>${esc(S.loc.name)}</b><button class="btn ghost" data-act="city">Değiştir</button></div></div>
   <p class="note">Dot İslam <span id="ver"></span> · Kuran metni ve meal: alquran.cloud (Diyanet İşleri meali) · Sesler: islamic.network</p>`;
 }
 function bindSettings() {
-  fetch('version.json').then(r => r.json()).then(v => { const e = $('#ver'); if (e && v.build) e.textContent = 'sürüm 0.1.' + v.build; }).catch(() => {});
+  fetch('version.json').then(r => r.json()).then(v => { const e = $('#ver'); if (e && v.build) e.textContent = 'v' + (v.name || '1.0.' + v.build); }).catch(() => {});
   $('#nm').addEventListener('input', e => { S.name = e.target.value.trim(); saveS(); });
   view.querySelectorAll('input[name=th]').forEach(r => r.addEventListener('change', () => { S.theme = r.value; saveS(); applyTheme(); }));
   view.querySelectorAll('input[name=rc]').forEach(r => r.addEventListener('change', () => { S.reciter = r.value; saveS(); urlCache.clear(); toast('Hafız seçildi'); }));
+  $('#nOn').addEventListener('change', e => { S.notif.on = e.target.checked; saveS(); scheduleNotifs(true); });
+  view.querySelectorAll('input[name=nSnd]').forEach(r => r.addEventListener('change', () => { S.notif.sound = r.value; saveS(); scheduleNotifs(); }));
+  view.querySelectorAll('[data-nk]').forEach(c => c.addEventListener('change', () => { S.notif.keys[c.dataset.nk] = c.checked; saveS(); scheduleNotifs(); }));
+  exactAlarmState().then(st => { const b = $('#exactBtn'); if (b) b.hidden = st === 'granted'; });
   $('#meal').addEventListener('change', e => { S.meal = e.target.checked; saveS(); });
   $('#ars').addEventListener('input', e => { S.arSize = +e.target.value; $('#arsv').textContent = S.arSize; saveS(); setSizes(); });
   $('#trs').addEventListener('input', e => { S.trSize = +e.target.value; $('#trsv').textContent = S.trSize; saveS(); setSizes(); });
@@ -261,6 +271,58 @@ function bindSettings() {
 function setSizes() {
   document.documentElement.style.setProperty('--ars', S.arSize + 'px');
   document.documentElement.style.setProperty('--trs', S.trSize + 'px');
+}
+
+// ================== NAMAZ VAKTİ BİLDİRİMLERİ ==================
+// Vakitler telefonda hesaplanır; önümüzdeki 14 günün bildirimleri cihaza kurulur (internet gerekmez).
+const LN = () => window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null;
+S.notif = Object.assign({ on: true, sound: 'ezan', keys: { imsak: true, gunes: false, ogle: true, ikindi: true, aksam: true, yatsi: true } }, S.notif || {});
+const NOTIF_DAYS = 14;
+let notifBusy = false;
+async function scheduleNotifs(ask) {
+  const L = LN(); if (!L || notifBusy) return;
+  notifBusy = true;
+  try {
+    let perm = await L.checkPermissions();
+    if (perm.display !== 'granted' && ask) perm = await L.requestPermissions();
+    const pend = await L.getPending();
+    if (pend.notifications?.length) await L.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+    if (!S.notif.on || perm.display !== 'granted') return;
+    await L.createChannel({ id: 'ezan_v1', name: 'Ezan sesiyle vakit', description: 'Namaz vakti girince ezan sesi', importance: 5, sound: 'ezan.ogg', vibration: true, visibility: 1 });
+    await L.createChannel({ id: 'vakit_v1', name: 'Vakit (varsayılan ses)', description: 'Namaz vakti girince varsayılan bildirim sesi', importance: 4, vibration: true, visibility: 1 });
+    const now = Date.now(), list = [];
+    for (let k = 0; k < NOTIF_DAYS; k++) {
+      const t = timesFor(k);
+      KEYS.forEach((key, j) => {
+        if (!S.notif.keys[key] || !(t[key] > now + 30000)) return;
+        const ad = P.adlar[key];
+        list.push({
+          id: 1000 + k * 10 + j,
+          title: key === 'gunes' ? 'Güneş doğdu' : `${ad} vakti`,
+          body: key === 'gunes' ? `${S.loc.name} · ${fmtT(t[key])} · Kerahat vakti başladı` : `${S.loc.name} için ${ad} vakti girdi · ${fmtT(t[key])}`,
+          schedule: { at: new Date(t[key]), allowWhileIdle: true },
+          channelId: S.notif.sound === 'ezan' && key !== 'gunes' ? 'ezan_v1' : 'vakit_v1',
+          smallIcon: 'ic_stat_name', iconColor: '#0b6b3a'
+        });
+      });
+    }
+    if (list.length) await L.schedule({ notifications: list });
+  } catch (e) { console.warn('bildirim', e); }
+  finally { notifBusy = false; }
+}
+async function exactAlarmState() {
+  const L = LN(); if (!L || !L.checkExactNotificationSetting) return 'granted';
+  try { return (await L.checkExactNotificationSetting()).exact_alarm; } catch { return 'granted'; }
+}
+async function testNotif() {
+  const L = LN();
+  if (!L) return toast('Bildirim testi yalnızca telefondaki uygulamada çalışır');
+  let perm = await L.checkPermissions();
+  if (perm.display !== 'granted') perm = await L.requestPermissions();
+  if (perm.display !== 'granted') return toast('Bildirim izni verilmedi');
+  await scheduleNotifs();
+  await L.schedule({ notifications: [{ id: 999, title: 'Öğle vakti (deneme)', body: `${S.loc.name} için deneme bildirimi`, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }, channelId: S.notif.sound === 'ezan' ? 'ezan_v1' : 'vakit_v1' }] });
+  toast('5 saniye içinde deneme bildirimi gelecek');
 }
 
 // ================== ŞEHİR SEÇİMİ ==================
@@ -276,7 +338,7 @@ function openCity() {
     sh.querySelectorAll('[data-city]').forEach(b => b.hidden = q && !b.textContent.toLocaleLowerCase('tr').includes(q));
   });
   sh.querySelectorAll('[data-city]').forEach(b => b.addEventListener('click', () => {
-    const c = cities[+b.dataset.city]; S.loc = { name: c.n, lat: c.lat, lng: c.lng, tz: c.tz }; saveS(); closeSheet(); render(); toast(c.n + ' seçildi');
+    const c = cities[+b.dataset.city]; S.loc = { name: c.n, lat: c.lat, lng: c.lng, tz: c.tz }; saveS(); scheduleNotifs(); closeSheet(); render(); toast(c.n + ' seçildi');
   }));
   $('#gps', sh).addEventListener('click', () => {
     if (!navigator.geolocation) return toast('Bu cihazda konum alınamıyor');
@@ -287,7 +349,7 @@ function openCity() {
       for (const c of cities) { const d = (c.lat - lat) ** 2 + ((c.lng - lng) * Math.cos(lat * Math.PI / 180)) ** 2; if (d < bd) { bd = d; best = c; } }
       const near = Math.sqrt(bd) * 111 < 40;
       S.loc = { name: near ? best.n + ' (konumum)' : 'Konumum', lat: +lat.toFixed(4), lng: +lng.toFixed(4), tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
-      saveS(); closeSheet(); render(); toast('Konum güncellendi');
+      saveS(); scheduleNotifs(); closeSheet(); render(); toast('Konum güncellendi');
     }, () => toast('Konum izni verilmedi'), { enableHighAccuracy: false, timeout: 15000, maximumAge: 6e5 });
   });
 }
@@ -359,221 +421,94 @@ function pageHTML(p) {
   const first = ids.length ? ay(ids[0]) : null;
   return `<div class="pghead"><span>${first ? first.juz + '. Cüz' : ''}</span><span>${first ? esc(sname(first.s)) : ''}</span></div>${h}<div class="pgfoot">— ${p} —</div>`;
 }
-function pageEl(p, cls = '') {
-  const d = document.createElement('div');
-  d.className = 'page ' + cls;
-  d.dataset.p = p;
-  d.innerHTML = `<div class="pg">${pageHTML(p)}</div>`;
-  return d;
-}
-const curEl = () => book.querySelector(':scope > .page.cur');
-// Komşu sayfaları önceden hazırla (gizli): çevirme başlarken bekleme olmasın
-function mountNeighbors() {
-  book.querySelectorAll(':scope > .page.nb').forEach(e => e.remove());
-  for (const d of [-1, 1]) { const p = curPage + d; if (validPage(p)) book.prepend(pageEl(p, 'nb')); }
-}
+// ---------- Sayfa çevirme: StPageFlip (MIT, github.com/Nodlik/StPageFlip) ----------
+// Mushaf sağdan açılır: kütüphanede sayfaları ters sırayla veriyoruz, böylece soldan sağa çekince sonraki sayfa gelir.
+let pf = null, win = [], pendingRebuild = false, flipDone = null;
+const R = 6; // mevcut sayfanın iki yanında hazır tutulan sayfa sayısı
+const curEl = () => book.querySelector(`.mp[data-p="${curPage}"]`);
 function setHeader(p) {
   const f = pages[p] ? ay(pages[p][0]) : null;
   $('#rSurah').textContent = f ? sname(f.s) : '';
   $('#rInfo').textContent = f ? `Sayfa ${p} · ${f.juz}. Cüz` : '';
-  $('#rRange').value = p; $('#rPn').textContent = p;
   lastPage = p; store.set('lastPage', p);
 }
-function showPage(p, keepScroll) {
-  finishAnim();
-  const old = book.querySelector('.page.cur .pg'), st = keepScroll && old ? old.scrollTop : 0;
-  curPage = p; book.innerHTML = ''; book.append(pageEl(p, 'cur'));
-  book.querySelector('.page.cur .pg').scrollTop = st;
-  setHeader(p);
-  (window.requestIdleCallback || setTimeout)(() => { if (curPage === p && !flipping) mountNeighbors(); });
+function buildBook(p, scrollTop = 0) {
+  if (pf) { try { pf.destroy(); } catch {} pf = null; }
+  book.innerHTML = '<div id="pfRoot"></div>';
+  const root = $('#pfRoot');
+  win = [];
+  for (let q = p + R; q >= p - R; q--) if (validPage(q)) win.push(q);
+  root.innerHTML = win.map(q => `<div class="mp" data-p="${q}" data-density="soft"><div class="pg">${pageHTML(q)}</div></div>`).join('');
+  const W = book.clientWidth, H = book.clientHeight;
+  curPage = p;
+  if (!window.St || !St.PageFlip) {             // kütüphane yoksa yalnız mevcut sayfayı göster
+    root.querySelectorAll('.mp').forEach(e => e.hidden = +e.dataset.p !== p);
+    return;
+  }
+  pf = new St.PageFlip(root, {
+    width: W, height: H, size: 'stretch', minWidth: 200, maxWidth: 4000, minHeight: 200, maxHeight: 4000,
+    usePortrait: true, showCover: false, drawShadow: true, maxShadowOpacity: 0.55, flippingTime: 700,
+    mobileScrollSupport: true, swipeDistance: 20, disableFlipByClick: true, showPageCorners: true,
+    clickEventForward: true, startPage: win.indexOf(p), autoSize: true
+  });
+  pf.loadFromHTML(root.querySelectorAll(".mp"));
+  pf.on('flip', e => {
+    const q = win[e.data]; if (q == null) return;
+    curPage = q; setHeader(q); markPlaying();
+    const i = e.data;
+    if (i < 3 || i > win.length - 4) pendingRebuild = true;
+    if (flipDone) { const d = flipDone; flipDone = null; setTimeout(d, 30); }
+  });
+  pf.on('changeState', e => {
+    flipping = e.data === 'read' ? null : e.data;
+    if (e.data === 'read' && pendingRebuild) { pendingRebuild = false; setTimeout(() => { if (!flipping && readerOpen) buildBook(curPage); }, 60); }
+  });
+  const el = curEl(); if (el) el.querySelector('.pg').scrollTop = scrollTop;
 }
+function showPage(p, keepScroll) {
+  const old = curEl(), st = keepScroll && old ? old.querySelector('.pg').scrollTop : 0;
+  buildBook(p, st);
+  setHeader(p);
+}
+function finishAnim() {}
 function openReader(p, focusIdx) {
   readerOpen = true; $('#reader').hidden = false; applyTheme();
   $('#rMeal').setAttribute('aria-pressed', S.meal);
-  $('#rRange').max = Q.maxPage; $('#rRange').min = pages.findIndex(Boolean);
-  showPage(p);
-  if (focusIdx != null) scrollToAyah(focusIdx);
+  requestAnimationFrame(() => { showPage(p); if (focusIdx != null) scrollToAyah(focusIdx); });
   pushNav('reader');
 }
 function closeReader(fromPop) {
-  finishAnim();
   readerOpen = false; $('#reader').hidden = true; applyTheme();
+  if (pf) { try { pf.destroy(); } catch {} pf = null; book.innerHTML = ''; }
   if (!fromPop) popNav('reader');
   if (tab === 'quran') render();
 }
 function scrollToAyah(i, smooth) {
-  const el = book.querySelector(`.page.cur .ay[data-i="${i}"]`);
+  const el = curEl()?.querySelector(`.ay[data-i="${i}"]`);
   if (!el) return;
   const pg = el.closest('.pg');
   pg.scrollTo({ top: Math.max(0, el.offsetTop - pg.clientHeight / 3), behavior: smooth ? 'smooth' : 'auto' });
   if (!smooth) { el.classList.add('sel'); setTimeout(() => el.classList.remove('sel'), 1600); }
 }
 const validPage = p => p >= 1 && p <= Q.maxPage && pages[p];
-
-/* ---------- Kağıt katlama ile sayfa çevirme ----------
- Mushaf sağdan ciltli: sonraki sayfa için sol kenar tutulup sağa (cilde) doğru katlanır.
- Katlama çizgisi parmağı izler; katlanan parça (kanat) çizginin öbür yanına aynalanır ve kağıdın arkası görünür.
- Her şey yalnızca transform ile çizilir (GPU), metin yeniden boyanmaz. */
-let anim = null;
-function mkClip(inner) {
-  const c = document.createElement('div'); c.className = 'clip';
-  c.append(inner); return c;
-}
-function beginFlip(dir, grabY) {
-  if (flipping) finishAnim();
-  if (flipping) return false;
-  const target = curPage + dir;
-  if (!validPage(target)) return false;
-  const W = book.clientWidth, H = book.clientHeight, Mx = 2 * Math.max(W, H);
-  const cur = curEl();
-  let nb = book.querySelector(`:scope > .page.nb[data-p="${target}"]`) || pageEl(target, 'nb');
-  if (!nb.isConnected) book.prepend(nb);
-  let top, under;
-  if (dir > 0) { under = nb; top = cur; } else { under = cur; top = nb; }
-  const st = top.querySelector('.pg').scrollTop;
-  under.className = 'page under';
-  top.className = 'page top';
-  top.style.width = W + 'px'; top.style.height = H + 'px';
-  const clip = mkClip(top);
-  const flap = document.createElement('div'); flap.className = 'flapin';
-  flap.style.width = W + 'px'; flap.style.height = H + 'px';
-  const fclip = mkClip(flap); fclip.classList.add('fc');
-  const shade = document.createElement('div'); shade.className = 'shadeF';
-  shade.innerHTML = '<i class="s1"></i><i class="s2"></i><i class="s3"></i>';
-  for (const c of [clip, fclip]) { c.style.top = -Mx + 'px'; c.style.width = 2 * Mx + 'px'; c.style.height = 2 * Mx + 'px'; }
-  shade.querySelectorAll('i').forEach(i => { i.style.top = -Mx + 'px'; i.style.height = 2 * Mx + 'px'; });
-  book.append(clip, fclip, shade);
-  top.querySelector('.pg').scrollTop = st;
-  const gy = grabY ?? H * 0.62;
-  // durum: katlama çizgisi bir noktadan (lx,ly) geçer, normali a açısında (0 = dikey çizgi)
-  flipping = { dir, target, top, under, clip, fclip, flap, shade, W, H, Mx, gy, lx: dir > 0 ? 0 : W, ly: gy, a: 0 };
-  flipping.goal = { lx: flipping.lx, ly: gy, a: 0 };
-  drawFold();
-  return true;
-}
-function drawFold() {
-  const f = flipping; if (!f) return;
-  const { W, H, Mx, lx, ly, a } = f;
-  const deg = a * 180 / Math.PI;
-  const frame = `translate(${lx}px,${ly}px) rotate(${deg}deg)`;
-  const back = `rotate(${-deg}deg) translate(${-lx}px,${-ly}px)`;
-  f.clip.style.transform = frame;
-  f.top.style.transform = `translate(0px,${Mx}px) ${back}`;
-  f.fclip.style.transform = frame;
-  f.flap.style.transform = `translate(0px,${Mx}px) scale(-1,1) ${back}`;
-  f.shade.style.transform = frame;
-  // kanadın genişliği: katlanan köşelerin çizgiye en uzak mesafesi
-  const nx = Math.cos(a), ny = Math.sin(a);
-  let fw = 0;
-  for (const [cx, cy] of [[0, 0], [0, H], [W, 0], [W, H]]) { const s = (cx - lx) * nx + (cy - ly) * ny; if (s < 0) fw = Math.max(fw, -s); }
-  fw = Math.max(1, Math.min(fw, W * 1.5));
-  const p = Math.max(0, Math.min(1, lx / W));
-  const k = Math.sin(p * Math.PI);
-  const [s1, s2, s3] = f.shade.children;
-  s1.style.left = (-26 - 30 * k) + 'px'; s1.style.width = (26 + 30 * k) + 'px'; s1.style.opacity = 0.3 + 0.5 * k;
-  s2.style.left = '0px'; s2.style.width = fw + 'px'; s2.style.opacity = 0.7 + 0.3 * k;
-  s3.style.left = fw + 'px'; s3.style.width = (12 + 26 * k) + 'px'; s3.style.opacity = 0.25 + 0.55 * k;
-}
-// Sürüklerken hedefe yumuşakça yaklaş (parmağı takip et, sıçrama olmasın)
-let follow = 0;
-function followLoop() {
-  const f = flipping;
-  if (!f || !drag || !drag.on) { follow = 0; return; }
-  const g = f.goal, k = 0.45;
-  f.lx += (g.lx - f.lx) * k; f.ly += (g.ly - f.ly) * k; f.a += (g.a - f.a) * k;
-  drawFold();
-  follow = requestAnimationFrame(followLoop);
-}
-function animateTo(lxEnd, done) {
-  const f = flipping; const s = { lx: f.lx, ly: f.ly, a: f.a }, t0 = performance.now();
-  const dist = Math.abs(lxEnd - s.lx) / f.W, dur = 160 + 280 * Math.min(1, dist);
-  anim = { done, lxEnd, raf: 0 };
-  const step = now => {
-    if (!anim) return;
-    const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
-    f.lx = s.lx + (lxEnd - s.lx) * e; f.a = s.a * (1 - e); drawFold();
-    if (t < 1) anim.raf = requestAnimationFrame(step); else { const d = anim.done; anim = null; d(); }
-  };
-  anim.raf = requestAnimationFrame(step);
-}
-function finishAnim() { if (anim) { cancelAnimationFrame(anim.raf); const a = anim; anim = null; flipping.lx = a.lxEnd; flipping.a = 0; a.done(); } }
-function settle(complete) {
-  const f = flipping;
-  cancelAnimationFrame(follow); follow = 0;
-  const lxEnd = complete ? (f.dir > 0 ? f.W * 1.02 : 0) : (f.dir > 0 ? 0 : f.W * 1.02);
-  animateTo(lxEnd, () => {
-    const { top, under, clip, fclip, shade } = f;
-    const turned = complete;
-    const keep = (f.dir > 0) === turned ? under : top;  // ekranda kalacak sayfa
-    const st = keep.querySelector('.pg').scrollTop;
-    keep.className = 'page cur'; keep.style.cssText = '';
-    book.append(keep);
-    keep.querySelector('.pg').scrollTop = st;
-    (keep === under ? top : under).remove();
-    clip.remove(); fclip.remove(); shade.remove();
-    flipping = null;
-    if (turned) { curPage = f.target; setHeader(curPage); }
-    (window.requestIdleCallback || setTimeout)(() => { if (!flipping) mountNeighbors(); });
-    if (turned && f.onDone) f.onDone();
-  });
-}
 function flip(dir, onDone) {
-  if (beginFlip(dir)) { flipping.onDone = onDone; flipping.a = dir > 0 ? -0.08 : 0.08; settle(true); }
+  if (!pf || flipping || !validPage(curPage + dir)) return;
+  flipDone = onDone || null;
+  if (dir > 0) pf.flipPrev('bottom'); else pf.flipNext('bottom');
 }
+let rsT;
+addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (readerOpen && !flipping) showPage(curPage, true); }, 250); });
 
-// sürükleme: sayfanın serbest kenarı (sol kenar) parmağın altına gelir
-let drag = null, suppressClick = false;
-book.addEventListener('pointerdown', e => {
-  if (anim) finishAnim();
-  suppressClick = false;
-  const r = book.getBoundingClientRect();
-  drag = { x: e.clientX, y: e.clientY, rx: r.left, ry: r.top, gy: e.clientY - r.top, gx: e.clientX - r.left, id: e.pointerId, on: false, hist: [[e.clientX, performance.now()]] };
-});
-book.addEventListener('pointermove', e => {
-  if (!drag || drag.id !== e.pointerId) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) suppressClick = true;
-  if (!drag.on) {
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      if (!beginFlip(dx > 0 ? 1 : -1, drag.gy)) { drag = null; return; }
-      drag.on = true;
-      try { book.setPointerCapture(e.pointerId); } catch {}
-      follow = requestAnimationFrame(followLoop);
-    } else return;
-  }
-  const f = flipping; if (!f) return;
-  const fx = e.clientX - drag.rx, fy = e.clientY - drag.ry;
-  // Kenar noktası E: sonraki sayfada sol kenar parmağa gelir; önceki sayfada cilt tarafından parmakla birlikte açılır
-  const ex = f.dir > 0 ? Math.max(0, fx) : Math.max(0, Math.min(2 * f.W, 2 * f.W + (fx - drag.gx) * 2.1));
-  const g = f.goal;
-  g.lx = ex / 2;
-  g.ly = (f.gy + fy) / 2;
-  g.a = Math.max(-0.5, Math.min(0.5, Math.atan2(fy - f.gy, Math.max(30, ex))));
-  drag.hist.push([e.clientX, performance.now()]); if (drag.hist.length > 6) drag.hist.shift();
-  e.preventDefault();
-}, { passive: false });
-const upH = e => {
-  if (!drag || drag.id !== e.pointerId) return;
-  if (drag.on && flipping) {
-    const f = flipping;
-    f.lx = f.goal.lx; f.ly = f.goal.ly; f.a = f.goal.a;
-    const h = drag.hist, a = h[0], b = h[h.length - 1];
-    const v = (b[0] - a[0]) / Math.max(1, b[1] - a[1]);  // px/ms
-    const prog = f.dir > 0 ? f.lx / f.W : 1 - f.lx / f.W;
-    const flick = f.dir > 0 ? v > 0.3 : v < -0.3;
-    const back = f.dir > 0 ? v < -0.3 : v > 0.3;
-    drag.on = false;
-    settle(!back && (prog > 0.28 || flick));
-  }
-  drag = null;
-};
-book.addEventListener('pointerup', upH);
-book.addEventListener('pointercancel', upH);
-book.addEventListener('click', e => {
-  if (suppressClick || flipping) { suppressClick = false; return; }
-  const el = e.target.closest('.page.cur .ay'); if (!el) return;
+// Ayete dokunma: kaydırma/çevirme değilse menüyü aç
+let tap = null;
+book.addEventListener('pointerdown', e => { tap = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+book.addEventListener('pointerup', e => {
+  if (!tap) return;
+  const moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), dt = Date.now() - tap.t; tap = null;
+  if (moved > 8 || dt > 500 || flipping) return;
+  const el = e.target.closest('.ay'); if (!el || !el.closest(`.mp[data-p="${curPage}"]`)) return;
   el.classList.add('sel'); openAyah(+el.dataset.i);
-});
+}, true);
 addEventListener('keydown', e => {
   if (!readerOpen || !$('#sheet').hidden) return;
   if (e.key === 'ArrowLeft') flip(1); else if (e.key === 'ArrowRight') flip(-1);
@@ -622,7 +557,7 @@ audio.addEventListener('play', () => { playing = true; updatePlayer(); });
 function markPlaying() {
   document.querySelectorAll('.ay.playing').forEach(e => e.classList.remove('playing'));
   if (playIdx == null) return;
-  const el = book.querySelector(`.page.cur .ay[data-i="${playIdx}"]`);
+  const el = curEl()?.querySelector(`.ay[data-i="${playIdx}"]`);
   if (el) { el.classList.add('playing'); if (readerOpen && !flipping) scrollToAyah(playIdx, true); }
 }
 function updatePlayer(loading) {
@@ -654,13 +589,13 @@ document.addEventListener('click', async e => {
   else if (d.note) openAyah(+d.note);
   else if (d.daily) { if (d.daily === 'rand') randomDaily = Math.floor(Math.random() * Q.ayahs.length); else { randomDaily = null; dailyOffset = Math.min(0, dailyOffset + +d.daily); } render(); }
   else if (d.act === 'city') openCity();
+  else if (d.act === 'ntest') testNotif();
+  else if (d.act === 'exact') { try { await LN()?.changeExactNotificationSetting(); } catch {} }
+  else if (d.act === 'ezanplay') { stopAudio(); try { audio.src = 'audio/ezan.ogg'; await audio.play(); toast('Ezan çalıyor, durdurmak için tekrar bas'); b.dataset.act = 'ezanstop'; } catch { toast(LAB ? 'Önizlemede ses çalmıyor, APK\'da çalışır' : 'Ezan sesi çalınamadı'); } }
+  else if (d.act === 'ezanstop') { audio.pause(); b.dataset.act = 'ezanplay'; }
 });
 $('#scrim').addEventListener('click', () => closeSheet());
 $('#rBack').addEventListener('click', () => closeReader());
-$('#rNext').addEventListener('click', () => flip(1));
-$('#rPrev').addEventListener('click', () => flip(-1));
-$('#rRange').addEventListener('input', e => { $('#rPn').textContent = e.target.value; });
-$('#rRange').addEventListener('change', e => { let p = +e.target.value; while (!pages[p] && p > 1) p--; showPage(p); });
 $('#rMeal').addEventListener('click', () => { S.meal = !S.meal; saveS(); $('#rMeal').setAttribute('aria-pressed', S.meal); showPage(curPage); });
 $('#rTheme').addEventListener('click', () => {
   const dark = document.documentElement.dataset.theme === 'dark';
@@ -687,6 +622,8 @@ function onboarding() {
   catch (e) { view.innerHTML = '<p class="empty">Kuran verisi yüklenemedi.</p>'; return; }
   render();
   if (!S.name && !store.get('onb', false)) { store.set('onb', true); onboarding(); }
+  setTimeout(() => scheduleNotifs(true), 3500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleNotifs(); });
   // Selam ve geri sayımlar dakikada bir tazelensin
   setInterval(() => { if (!readerOpen && (tab === 'home' || tab === 'prayer') && $('#sheet').hidden) render(); }, 60000);
 })();

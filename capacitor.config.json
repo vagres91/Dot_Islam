@@ -1,9 +1,15 @@
 {
   "appId": "com.dotislam.app",
-  "appName": "Dot İslam",
+  "appName": "Dot \u0130slam",
   "webDir": "www",
   "backgroundColor": "#0b6b3a",
   "android": {
     "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_name",
+      "iconColor": "#0b6b3a"
+    }
   }
 }

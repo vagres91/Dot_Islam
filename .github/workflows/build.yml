@@ -41,11 +41,22 @@ jobs:
           fi
           [ -s www/fonts/Amiri-Bold.ttf ] || curl -fsSL -o www/fonts/Amiri-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf
 
+      - name: Ezan sesi (Wikimedia Commons, özgür lisans)
+        run: |
+          if [ ! -s assets/ezan.ogg ]; then
+            node tools/fetch-adhan.mjs
+            SRC=$(ls assets/ezan-src.* | head -1)
+            ffmpeg -v error -y -i "$SRC" -t 32 -af "afade=t=in:d=0.3,afade=t=out:st=29:d=3" -ac 1 -ar 44100 -c:a libvorbis -q:a 3 assets/ezan.ogg
+            rm -f "$SRC"
+            ls -la assets/ezan.ogg
+          fi
+          mkdir -p www/audio && cp assets/ezan.ogg www/audio/ezan.ogg
+
       - name: Veriyi repoya kaydet
         run: |
           git config user.name "dot-islam-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add www/data www/fonts www/js/vendor
+          git add www/data www/fonts www/js/vendor www/audio assets/ezan.ogg assets/ezan-source.json
           if ! git diff --cached --quiet; then
             git commit -m "Kuran verisi ve fontlar [skip ci]"
             git push
@@ -84,6 +95,7 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/debug/app-debug.apk out/DotIslam.apk
+          node -e "console.log(require('./www/version.json').name)" > out/version.txt
           ls -la out
 
       - uses: actions/upload-artifact@v4
@@ -96,5 +108,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           N=${{ github.run_number }}
-          gh release create "build-$N" out/DotIslam.apk --target "$GITHUB_SHA" --title "Dot İslam 0.1.$N" --notes "Otomatik derleme #$N"
+          gh release create "build-$N" out/DotIslam.apk --target "$GITHUB_SHA" --title "Dot İslam v$(cat out/version.txt)" --notes "Otomatik derleme #$N"
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true

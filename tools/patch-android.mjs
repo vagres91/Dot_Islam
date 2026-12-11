@@ -1,10 +1,13 @@
 // cap add android sonrası: izinler, güncelleme eklentisi, sürüm bilgisi
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
 const run = process.env.GITHUB_RUN_NUMBER || '1';
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const [maj, min, pat] = pkg.version.split('.').map(Number);
+const name = `${maj}.${min}.${pat + Math.max(0, +run - pkg.dotislam.baseRun)}`;
 
 const mf = 'android/app/src/main/AndroidManifest.xml';
 let x = readFileSync(mf, 'utf8');
-const perms = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'REQUEST_INSTALL_PACKAGES']
+const perms = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'REQUEST_INSTALL_PACKAGES', 'POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE', 'WAKE_LOCK']
   .filter(p => !x.includes(p))
   .map(p => `    <uses-permission android:name="android.permission.${p}" />`).join('\n');
 if (perms) x = x.replace('</manifest>', perms + '\n</manifest>');
@@ -36,7 +39,16 @@ public class MainActivity extends BridgeActivity {
 
 const gr = 'android/app/build.gradle';
 let g = readFileSync(gr, 'utf8');
-g = g.replace(/versionCode \d+/, 'versionCode ' + run).replace(/versionName "[^"]*"/, `versionName "0.1.${run}"`);
+g = g.replace(/versionCode \d+/, 'versionCode ' + run).replace(/versionName "[^"]*"/, `versionName "${name}"`);
 writeFileSync(gr, g);
-writeFileSync('www/version.json', JSON.stringify({ build: +run }));
-console.log('android yamalandı, build', run);
+writeFileSync('www/version.json', JSON.stringify({ build: +run, name }));
+// Bildirim ikonu (beyaz, transparan)
+for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+  mkdirSync(`android/app/src/main/res/drawable-${d}`, { recursive: true });
+  copyFileSync(`assets/notif/ic_stat_name-${d}.png`, `android/app/src/main/res/drawable-${d}/ic_stat_name.png`);
+}
+// Bildirim sesi
+mkdirSync('android/app/src/main/res/raw', { recursive: true });
+if (existsSync('assets/ezan.ogg')) copyFileSync('assets/ezan.ogg', 'android/app/src/main/res/raw/ezan.ogg');
+else console.warn('UYARI: assets/ezan.ogg yok');
+console.log('android yamalandı, build', run, name);
