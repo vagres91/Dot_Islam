@@ -16,8 +16,11 @@ const store = {
 const S = Object.assign({ name: '', theme: 'system', reciter: 'ar.alafasy', meal: true, arSize: 28, trSize: 17,
   loc: { name: 'İstanbul', lat: 41.01, lng: 28.98, tz: 'Europe/Istanbul' } }, store.get('settings', {}));
 const saveS = () => store.set('settings', S);
-let notes = store.get('notes', {});      // { "2:255": "metin" }
-let lastPage = store.get('lastPage', 1);
+// Kalınan yerler, notlar ve ad seçili profile aittir (js/profile.js)
+const PR = window.PROF;
+let notes = PR.notes();                 // { "2:255": "metin" }
+let lastPage = PR.get('lastPage', 1);
+S.name = PR.get('name', S.name || '');
 
 // ---------- tema ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -241,11 +244,28 @@ function vHadis() {
   const books = hIdx == null ? '<p class="empty">Kitaplar yükleniyor…</p>' : hIdx.length ? `<ul class="list">${hIdx.map(b => `<li><button data-hbook="${b.id}"><span class="num"><span>${esc(b.kisa[0])}</span></span><span class="t"><b>${esc(b.ad)}</b><small>${b.n.toLocaleString('tr-TR')} hadis</small></span></button></li>`).join('')}</ul>` : '';
   return `
   <header class="page-title"><h1>Hadisler</h1><p>Seçme hadisler${hIdx?.length ? ' ve hadis kitapları' : ''}</p></header>
+  ${hResumeBtn()}
   ${books ? `<h2 class="sec">Hadis kitapları</h2>${books}` : ''}
   <h2 class="sec">Seçme hadisler</h2>
   <input class="search" id="hq" type="search" placeholder="Seçme hadislerde ara" autocomplete="off">
   <div class="hlist" id="hres">${HADIS.map((h, n) => hCard(h.t, h.k, 'sel:' + n)).join('')}</div>`;
 }
+function hResumeBtn() {
+  const h = PR.get('hadis'), b = h && (hIdx || []).find(x => x.id === h.b);
+  return b ? `<button class="resume" data-hresume="1">${ic('scroll')}<span><small>Kaldığın yer</small><b>${esc(b.ad)} · ${esc(String(h.n))}. hadis</b></span></button>` : '';
+}
+let hPosT = 0;
+function trackHadis() {             // kitapta ekranın üstündeki hadisi kaldığın yer olarak kaydet
+  clearTimeout(hPosT); hPosT = setTimeout(() => {
+    if (tab !== 'hadis' || !hBook || hQ.trim() || readerOpen) return;
+    const top = ($('.top')?.offsetHeight || 0) + 8;
+    const el = [...view.querySelectorAll('.hd [data-hcopy]')].map(x => x.closest('.hd')).find(a => a.getBoundingClientRect().bottom > top + 40);
+    if (!el) return;
+    const i = +el.querySelector('[data-hcopy]').dataset.hcopy.split(':')[1], d = hData[hBook];
+    if (d && d.rows[i]) PR.set('hadis', { b: hBook, i, n: d.rows[i][0] });
+  }, 400);
+}
+addEventListener('scroll', trackHadis, { passive: true });
 function vHadisBook() {
   const b = (hIdx || []).find(x => x.id === hBook) || { ad: '', kisa: '' };
   return `
@@ -263,9 +283,11 @@ function hBookList() {
   return shown.map(i => { const r = d.rows[i]; return hCard(r[2], `${d.kisa}, ${r[0]}`, `${hBook}:${i}`, r[3]); }).join('') +
     (rows.length > hLimit ? `<button class="btn ghost more-btn" data-hmore="1">Daha fazla göster (${(rows.length - hLimit).toLocaleString('tr-TR')} kaldı)</button>` : '');
 }
-function openHadisBook(id) {
-  hBook = id; hQ = ''; hLimit = 30; render(); scrollTo(0, 0); pushNav('hbook');
-  if (!hData[id]) fetch(`data/hadis/${id}.json`).then(r => r.json()).then(j => { j.norm = []; hData[id] = j; if (hBook === id) { const el = $('#hres'); if (el) el.innerHTML = hBookList(); } })
+function openHadisBook(id, at) {
+  hBook = id; hQ = ''; hLimit = at != null ? Math.max(30, at + 10) : 30; render(); scrollTo(0, 0); pushNav('hbook');
+  const goAt = () => { if (at == null) return; const a = view.querySelector(`[data-hcopy="${id}:${at}"]`)?.closest('.hd'); if (a) scrollTo(0, a.getBoundingClientRect().top + scrollY - ($('.top')?.offsetHeight || 0) - 12); };
+  if (hData[id]) requestAnimationFrame(goAt);
+  else fetch(`data/hadis/${id}.json`).then(r => r.json()).then(j => { j.norm = []; hData[id] = j; if (hBook === id) { const el = $('#hres'); if (el) { el.innerHTML = hBookList(); requestAnimationFrame(goAt); } } })
     .catch(() => { const el = $('#hres'); if (el) el.innerHTML = '<p class="empty">Kitap açılamadı</p>'; });
 }
 function closeHadisBook(fromPop) { if (!hBook) return; hBook = null; if (!fromPop) popNav('hbook'); if (tab === 'hadis') { render(); scrollTo(0, 0); } }
@@ -336,6 +358,7 @@ function vPrayer() {
 function vSettings() {
   return `
   <header class="page-title"><h1>Ayarlar</h1></header>
+  <div class="field"><span class="lab">Profil</span><div class="card loc prof" style="padding:10px 14px">${ic('user')}<span class="pn"><b id="profName">${esc(S.name || 'İsimsiz')}</b>${PR.account ? `<small>${ic('check')}${esc(PR.account.email)}</small>` : ''}</span><button class="btn ghost" data-act="prof">Profiller</button></div></div>
   <div class="field"><label for="nm">Adın</label><input id="nm" type="text" value="${esc(S.name)}" placeholder="Selamlamada görünür" autocomplete="given-name"></div>
   <div class="field"><span class="lab">Tema</span><div class="radios">${[['system', 'Sistem'], ['light', 'Aydınlık'], ['dark', 'Koyu']].map(([k, t]) => `<label><input type="radio" name="th" value="${k}" ${S.theme === k ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
   <div class="field"><span class="lab">Hafız</span><div class="opts">${M.hafizlar.map(h => `<label class="opt"><input type="radio" name="rc" value="${h.id}" ${S.reciter === h.id ? 'checked' : ''}><span>${esc(h.ad)}<small>${esc(h.not)}</small></span><button class="play dl${Object.keys(dlIdx[h.id] || {}).length ? ' has' : ''}" data-dlrc="${h.id}" aria-label="${esc(h.ad)} seslerini indir">${ic('dl')}</button><button class="play" data-sample="${h.id}" aria-label="${esc(h.ad)} örnek dinle">${ic('play')}</button></label>`).join('')}</div></div>
@@ -359,7 +382,7 @@ function vSettings() {
 }
 function bindSettings() {
   fetch('version.json').then(r => r.json()).then(v => { const e = $('#ver'); if (e && v.build) e.textContent = 'v' + (v.name || '1.0.' + v.build); }).catch(() => {});
-  $('#nm').addEventListener('input', e => { S.name = e.target.value.trim(); saveS(); });
+  $('#nm').addEventListener('input', e => { S.name = e.target.value.trim(); PR.set('name', S.name); saveS(); const b = $('#profName'); if (b) b.textContent = S.name || 'İsimsiz'; });
   view.querySelectorAll('input[name=th]').forEach(r => r.addEventListener('change', () => { S.theme = r.value; saveS(); applyTheme(); }));
   view.querySelectorAll('input[name=fx]').forEach(r => r.addEventListener('change', () => { S.flipFx = r.value; saveS(); toast(r.value === 'basit' ? 'Sayfalar artık yana kayarak geçecek' : 'Sayfalar kitap gibi çevrilecek'); }));
   view.querySelectorAll('input[name=rc]').forEach(r => r.addEventListener('change', () => { S.reciter = r.value; saveS(); urlCache.clear(); toast('Hafız seçildi'); }));
@@ -537,9 +560,9 @@ function openAyah(i) {
   $('#ns').addEventListener('click', () => {
     const t = $('#nt').value.trim();
     if (t) notes[v.ref] = t; else delete notes[v.ref];
-    store.set('notes', notes); closeSheet(); toast(t ? 'Not kaydedildi' : 'Not silindi'); refreshNotes();
+    PR.setNote(v.ref, t); closeSheet(); toast(t ? 'Not kaydedildi' : 'Not silindi'); refreshNotes();
   });
-  $('#nd')?.addEventListener('click', () => { delete notes[v.ref]; store.set('notes', notes); closeSheet(); toast('Not silindi'); refreshNotes(); });
+  $('#nd')?.addEventListener('click', () => { delete notes[v.ref]; PR.setNote(v.ref, null); closeSheet(); toast('Not silindi'); refreshNotes(); });
 }
 function refreshNotes() { pagCache.clear(); if (readerOpen) showPage(curPage, true); else render(); }
 
@@ -698,7 +721,7 @@ function setHeader() {
   const f = pages[s.p] ? ay(pages[s.p][0]) : null;
   $('#rSurah').textContent = f ? sname(ay(s.ids[0] ?? pages[s.p][0]).s) : '';
   $('#rInfo').textContent = f ? `Sayfa ${s.p}${s.n > 1 ? ` (${s.k + 1}/${s.n})` : ''} · ${f.juz}. Cüz` : '';
-  curPage = s.p; lastPage = s.p; store.set('lastPage', s.p);
+  curPage = s.p; lastPage = s.p; PR.set('lastPage', s.p);
 }
 // Basit kaydırma: kitap efekti yerine sayfa yana kayar (zayıf cihazlar için). StPageFlip ile aynı küçük arayüz.
 class SimpleFlip {
@@ -1149,6 +1172,13 @@ document.addEventListener('click', async e => {
   else if (d.act === 'dlsheet') openDlSheet();
   else if (d.act === 'upd') checkUpdates();
   else if (d.hbook) openHadisBook(d.hbook);
+  else if (d.hresume) { const h = PR.get('hadis'); if (h) openHadisBook(h.b, h.i); }
+  else if (d.act === 'prof') openProfiles();
+  else if (d.psw) { PR.switchTo(d.psw); closeSheet(); toast(`${S.name || 'Profil'} profiline geçildi`); }
+  else if (d.pdel) delProfile(d.pdel);
+  else if (d.act === 'pnew') newProfile();
+  else if (d.act === 'pgoogle') { b.disabled = true; const r = await PR.signIn(); b.disabled = false; if (r === 'ok') { closeSheet(); toast(`Giriş yapıldı, ${S.name || 'profil'} eşitlendi`); } else if (r === 'net') { openProfiles(); toast('Giriş yapıldı ama eşitlenemedi, internetini kontrol et'); } else if (r !== 'cancel') toast('Google ile giriş yapılamadı'); }
+  else if (d.act === 'pout') { await PR.signOut(); openProfiles(); toast('Bu cihazda çıkış yapıldı, profil cihazda kaldı'); }
   else if (d.hback) closeHadisBook();
   else if (d.hmore) { hLimit += 30; $('#hres').innerHTML = hBookList(); }
   else if (d.hcopy) { try { await navigator.clipboard.writeText(hadisText(d.hcopy)); toast('Kopyalandı'); } catch { toast('Kopyalanamadı'); } }
@@ -1181,6 +1211,42 @@ function openThemes() {
 applyReaderTheme();
 
 // ================== İLK AÇILIŞ ==================
+// ================== PROFİLLER ==================
+function openProfiles() {
+  const list = PR.list();
+  openSheet(`<h3>Profiller</h3>
+    <p class="note" style="margin:0 0 10px">Her profilin kendi kaldığı yerleri ve notları olur.</p>
+    <div class="opts">${list.map(p => `<div class="opt prow${p.cur ? ' cur' : ''}"><button class="pbtn" data-psw="${p.id}">${ic(p.cur ? 'check' : 'user')}<span>${esc(p.name)}${p.email ? `<small>${esc(p.email)}</small>` : ''}</span></button>${list.length > 1 ? `<button class="play" data-pdel="${p.id}" aria-label="${esc(p.name)} profilini sil">${ic('x')}</button>` : ''}</div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><input id="pnName" type="text" placeholder="Yeni profil adı" autocomplete="off"><button class="btn" data-act="pnew">Ekle</button></div>
+    ${PR.canSync ? `<h3 style="margin-top:22px">Diğer cihazlarla eşitle</h3>
+    ${PR.account ? `<div class="pacct">${ic('check')}<span><b>${esc(PR.account.email)}</b><small>${PR.needsLogin ? 'Eşitlemek için tekrar giriş yap' : 'Kaldığın yerler ve notlar bu hesapla eşitleniyor'}</small></span></div>
+      <div class="row">${PR.needsLogin ? `<button class="btn" data-act="pgoogle">${GLOGO}Google ile giriş yap</button>` : ''}<button class="btn ghost" data-act="pout">Bu cihazda çıkış yap</button></div>`
+    : `<p class="note" style="margin:0 0 8px">Google hesabınla giriş yap. Telefonunda ve tabletinde aynı hesapla girersen kaldığın yerler ve notlar ikisinde de aynı olur.</p>
+      <button class="btn gbtn" data-act="pgoogle" style="width:100%">${GLOGO}Google ile giriş yap</button>`}` : ''}`);
+  $('#pnName')?.addEventListener('keydown', e => { if (e.key === 'Enter') newProfile(); });
+}
+const GLOGO = '<svg class="i g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10l3.7-2.9Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4Z"/></svg>';
+function newProfile() {
+  const n = $('#pnName')?.value.trim(); if (!n) { $('#pnName')?.focus(); return; }
+  PR.create(n); closeSheet(); toast(`${n} profili açıldı`);
+}
+function delProfile(id) {
+  const p = PR.list().find(x => x.id === id); if (!p) return;
+  const b = document.querySelector(`[data-pdel="${id}"]`);
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.classList.add('warn'); toast('Silmek için tekrar bas'); setTimeout(() => { delete b.dataset.sure; b.classList.remove('warn'); }, 3000); return; }
+  PR.remove(id); openProfiles(); toast(`${p.name} silindi`);
+}
+PR.on(why => {
+  notes = PR.notes(); lastPage = PR.get('lastPage', 1); S.name = PR.get('name', ''); saveS();
+  if (!pages[lastPage]) lastPage = pages.findIndex(Boolean);
+  pagCache.clear(); pushWidgets?.();
+  if (readerOpen) { if (why === 'switch') closeReader(); else { showPage(curPage, true); return; } }
+  if (why === 'switch' && hBook) { hBook = null; popNav('hbook'); }
+  const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if (why === 'sync' && tab === 'hadis' && hBook) return;
+  if ($('#sheet').hidden && !typing) render();
+});
+
 function onboarding() {
   const o = document.createElement('div');
   o.className = 'onb';
@@ -1189,7 +1255,7 @@ function onboarding() {
     <input id="onbName" type="text" placeholder="Adın" autocomplete="given-name" required>
     <button class="btn" type="submit">Başla</button></form>`;
   document.body.append(o);
-  o.querySelector('form').addEventListener('submit', ev => { ev.preventDefault(); S.name = $('#onbName').value.trim(); saveS(); o.remove(); render(); });
+  o.querySelector('form').addEventListener('submit', ev => { ev.preventDefault(); S.name = $('#onbName').value.trim(); PR.set('name', S.name); saveS(); o.remove(); render(); });
   setTimeout(() => $('#onbName')?.focus(), 300);
 }
 

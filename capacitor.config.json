@@ -1,6 +1,6 @@
 {
   "appId": "com.dotislam.app",
-  "appName": "db \u0130slam",
+  "appName": "db İslam",
   "webDir": "www",
   "backgroundColor": "#0b6b3a",
   "android": {
@@ -10,6 +10,12 @@
     "LocalNotifications": {
       "smallIcon": "ic_stat_name",
       "iconColor": "#0b6b3a"
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com"
+      ]
     }
   }
 }

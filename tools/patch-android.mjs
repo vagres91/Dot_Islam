@@ -73,6 +73,16 @@ android {
 `;
 writeFileSync(gr, g);
 writeFileSync('www/version.json', JSON.stringify({ build: +run, name }));
+// Google ile giriş (profil eşitleme): firebase/google-services.json varsa Firebase'i bağla
+if (existsSync('firebase/google-services.json')) {
+  copyFileSync('firebase/google-services.json', 'android/app/google-services.json');
+  const gs = JSON.parse(readFileSync('firebase/google-services.json', 'utf8'));
+  const vg = 'android/variables.gradle';
+  if (existsSync(vg) && !readFileSync(vg, 'utf8').includes('rgcfaIncludeGoogle')) writeFileSync(vg, readFileSync(vg, 'utf8') + '\next {\n    rgcfaIncludeGoogle = true\n}\n');
+  writeFileSync('www/js/sync-config.js', `window.DI_SYNC = { projectId: ${JSON.stringify(gs.project_info.project_id)} };\n`);
+  const hasClient = (gs.client || []).some(c => (c.oauth_client || []).some(o => o.client_type === 3));
+  console.log('Firebase bağlandı:', gs.project_info.project_id, hasClient ? '' : '(UYARI: web client yok, Google girişi açıkken json tekrar indirilmeli)');
+}
 // Bildirim ikonu (beyaz, transparan)
 for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
   mkdirSync(`android/app/src/main/res/drawable-${d}`, { recursive: true });
