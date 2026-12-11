@@ -399,3 +399,5 @@ input[type=range]{width:100%;accent-color:var(--g)}
 /* Basit kaydırma modu (Ayarlar > Sayfa çevirme) */
 #pfRoot.sf-root{position:relative;overflow:hidden;touch-action:pan-y}
 #pfRoot.sf-root .mp{position:absolute;inset:0;will-change:transform}
+.opt .play.dl{margin-inline-end:6px}
+.opt .play.dl.has{background:var(--g);color:#fff}

@@ -338,8 +338,7 @@ function vSettings() {
   <header class="page-title"><h1>Ayarlar</h1></header>
   <div class="field"><label for="nm">Adın</label><input id="nm" type="text" value="${esc(S.name)}" placeholder="Selamlamada görünür" autocomplete="given-name"></div>
   <div class="field"><span class="lab">Tema</span><div class="radios">${[['system', 'Sistem'], ['light', 'Aydınlık'], ['dark', 'Koyu']].map(([k, t]) => `<label><input type="radio" name="th" value="${k}" ${S.theme === k ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
-  <div class="field"><span class="lab">Hafız</span><div class="opts">${M.hafizlar.map(h => `<label class="opt"><input type="radio" name="rc" value="${h.id}" ${S.reciter === h.id ? 'checked' : ''}><span>${esc(h.ad)}<small>${esc(h.not)}</small></span><button class="play" data-sample="${h.id}" aria-label="${esc(h.ad)} örnek dinle">${ic('play')}</button></label>`).join('')}</div></div>
-  <div class="field"><span class="lab">İnternetsiz dinleme</span><button class="btn ghost" data-act="dlsheet" style="width:100%">${ic('dl')}Hafız seslerini indir</button></div>
+  <div class="field"><span class="lab">Hafız</span><div class="opts">${M.hafizlar.map(h => `<label class="opt"><input type="radio" name="rc" value="${h.id}" ${S.reciter === h.id ? 'checked' : ''}><span>${esc(h.ad)}<small>${esc(h.not)}</small></span><button class="play dl${Object.keys(dlIdx[h.id] || {}).length ? ' has' : ''}" data-dlrc="${h.id}" aria-label="${esc(h.ad)} seslerini indir">${ic('dl')}</button><button class="play" data-sample="${h.id}" aria-label="${esc(h.ad)} örnek dinle">${ic('play')}</button></label>`).join('')}</div></div>
   <div class="field"><span class="lab">Sayfa çevirme</span><div class="opts">${[['kitap', 'Kitap gibi', ''], ['basit', 'Basit kaydırma', 'Daha hızlı']].map(([k, t, n]) => `<label class="opt"><input type="radio" name="fx" value="${k}" ${(S.flipFx || 'kitap') === k ? 'checked' : ''}><span>${t}${n ? `<small>${n}</small>` : ''}</span></label>`).join('')}</div></div>
   <div class="field"><label class="opt"><input type="checkbox" id="meal" ${S.meal ? 'checked' : ''}><span>Okurken Türkçe meali göster</span></label></div>
   <div class="field"><label for="ars">Arapça yazı boyutu: <span id="arsv">${S.arSize}</span></label><input id="ars" type="range" min="20" max="44" value="${S.arSize}"></div>
@@ -955,9 +954,11 @@ function dlRow(rc, s) {
     : st === 'wait' ? `<span class="dlp">Sırada</span>` : `<button class="dlb" data-dl="${s}" aria-label="İndir">${ic('dl')}</button>`;
   return `<li data-s="${s}"><span class="num"><span>${s}</span></span><span class="t"><b>${esc(sname(s))}</b><small>${su.c} ayet</small></span>${right}</li>`;
 }
-function openDlSheet() {
+let dlRc = S.reciter;   // indirme penceresinde açık olan hafız
+function openDlSheet(r) {
   if (!FS()) return toast('Bu özellik telefondaki uygulamada çalışır');
-  const rc = S.reciter, n = Object.keys(dlIdx[rc] || {}).length;
+  dlRc = r || S.reciter;
+  const rc = dlRc, n = Object.keys(dlIdx[rc] || {}).length;
   openSheet(`<h3>İnternetsiz dinleme</h3>
     <p class="trm" style="font-family:var(--ui);font-size:14px">${esc(hafizAd(rc))} · ${n}/114 sure indirildi. İndirdiğin sureler internetsiz dinlenir. Silmek için indirilmiş sureye dokun.</p>
     <div class="row"><button class="btn" data-dlall="1">${ic('dl')}Tümünü indir</button>${dlQueue.length || dlBusy ? '<button class="btn ghost" data-dlstop="1">Durdur</button>' : ''}</div>
@@ -968,7 +969,7 @@ function refreshDlSheet() {
   clearTimeout(dlT);
   dlT = setTimeout(() => {
     const l = $('#dlist'); if (!l || $('#sheet').hidden) return;
-    const rc = S.reciter;
+    const rc = dlRc;
     l.querySelectorAll('li').forEach(li => { const s = +li.dataset.s, html = dlRow(rc, s); if (li.outerHTML !== html) li.outerHTML = html; });
     const p = $('#sheet .trm'); if (p) p.innerHTML = p.innerHTML.replace(/\d+\/114/, Object.keys(dlIdx[rc] || {}).length + '/114');
   }, 150);
@@ -1140,10 +1141,11 @@ document.addEventListener('click', async e => {
   else if (d.play) { closeSheet(); play(+d.play, !!d.one); openLive(); }
   else if (d.sample) { e.preventDefault(); const prev = S.reciter; S.reciter = d.sample; urlCache.clear(); await play(byRef.get('1:1'), true); S.reciter = prev; }
   else if (d.rth) { S.rtheme = d.rth; saveS(); applyReaderTheme(); document.querySelectorAll('[data-rth]').forEach(x => x.setAttribute('aria-pressed', x.dataset.rth === S.rtheme)); pagCache.clear(); if (readerOpen) showPage(curPage, true); }
-  else if (d.dl) queueDl(S.reciter, [+d.dl]);
-  else if (d.dlall) queueDl(S.reciter, Q.surahs.map(x => x.n));
+  else if (d.dlrc) { e.preventDefault(); openDlSheet(d.dlrc); }
+  else if (d.dl) queueDl(dlRc, [+d.dl]);
+  else if (d.dlall) queueDl(dlRc, Q.surahs.map(x => x.n));
   else if (d.dlstop) { dlQueue = []; refreshDlSheet(); toast('Kalan indirmeler durduruldu'); }
-  else if (d.dldel) deleteDl(S.reciter, +d.dldel);
+  else if (d.dldel) deleteDl(dlRc, +d.dldel);
   else if (d.act === 'dlsheet') openDlSheet();
   else if (d.act === 'upd') checkUpdates();
   else if (d.hbook) openHadisBook(d.hbook);
