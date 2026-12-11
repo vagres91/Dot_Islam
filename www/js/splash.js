@@ -52,19 +52,27 @@
     const setPct = p => {
       if (rg.classList.contains('spin-ring')) { rg.classList.remove('spin-ring'); rg.classList.add('prog'); rg.style.strokeDashoffset = 88; rg.getBoundingClientRect(); }
       rg.style.strokeDashoffset = (88 * (1 - Math.max(0, Math.min(100, p)) / 100)).toFixed(1);
+      if (p >= 100) showParts();
     };
+    // İndirirken yalnızca halka ve nokta kalsın: kaseler ve minare içeri çekilir, bitince geri gelir
+    const parts = [['#spL', 'translateX(22px) scale(.4)'], ['#spR', 'translateX(-22px) scale(.4)'], ['#spM', 'translateY(26px) scaleY(.2)']];
+    const hideParts = () => parts.forEach(([s, t]) => $s(s).animate([{ transform: 'none', opacity: 1 }, { transform: t, opacity: 0 }], { duration: 380 * T, fill: 'forwards', easing: 'cubic-bezier(.5,0,.75,0)' }));
+    let shown = false;
+    const showParts = () => { if (shown) return; shown = true;
+      parts.forEach(([s, t], k) => $s(s).animate([{ transform: t, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460 * T, delay: (k === 2 ? 160 : 0) * T, fill: 'forwards', easing: 'cubic-bezier(.2,.9,.3,1.2)' })); };
+    hideParts();
     msg('Güncelleme var, indiriliyor…');
     const P = window.Capacitor.Plugins.AppUpdater;
     try {
       const h = await P.addListener('progress', e => { if (e.pct >= 0) { setPct(e.pct); msg(`Güncelleme indiriliyor… %${e.pct}`); } });
       const r = await P.install({ url: u.url });
       h && h.remove && h.remove();
-      if (r.status === 'installing') setPct(100);
+      if (r.status === 'installing') setPct(100); else showParts();
       if (r.status === 'permission') msg('Güncelleme için "bilinmeyen uygulamaları yükle" iznini ver, sonra uygulamayı yeniden aç.');
       else msg('Kurulum ekranı açılıyor…');
       setTimeout(() => { updating = false; hide(); }, 4000);
     } catch (e) {
-      msg('Güncelleme indirilemedi, sonra tekrar denenecek.');
+      showParts(); msg('Güncelleme indirilemedi, sonra tekrar denenecek.');
       setTimeout(() => { updating = false; hide(); }, 1500);
     }
   }
