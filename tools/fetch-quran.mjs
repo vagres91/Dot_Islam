@@ -1,6 +1,7 @@
 // Kuran metnini (Osmanlı hattı) ve Diyanet mealini indirip www/data/quran.json olarak kaydeder.
 // GitHub Actions'ta çalışır: node tools/fetch-quran.mjs
-import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+mkdirSync('www/data', { recursive: true });
 
 const OUT = 'www/data/quran.json';
 if (existsSync(OUT) && !process.argv.includes('--force')) {

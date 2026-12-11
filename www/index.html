@@ -1,1 +1,101 @@
-<!DOCTYPE html><title>Dot İslam</title>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Dot İslam</title>
+<meta name="claude:search" content="Dot İslam, Türkçe bir İslami mobil uygulama önizlemesi. Saate göre selamlama ve mübarek günlere geri sayım, günün ayeti, sayfa çevirme animasyonlu Kuran okuyucu (Arapça ve Diyanet meali, ayet notları, hafız sesi) ve şehir seçilebilen namaz vakitleri içerir. İslam yeşili arayüz, sarı kağıt tonlu mushaf sayfaları.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6b3a">
+<link rel="icon" href="img/icon.svg">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="minaret">
+      <!-- gövde -->
+      <rect x="-5" y="34" width="10" height="64" rx="1.5"/>
+      <!-- şerefe -->
+      <rect x="-7" y="52" width="14" height="4" rx="2"/>
+      <rect x="-6" y="36" width="12" height="3.4" rx="1.7"/>
+      <!-- külah -->
+      <path d="M-5 35 L0 14 L5 35 Z"/>
+      <!-- alem -->
+      <path d="M0 3.2 a4.4 4.4 0 1 0 2.9 7.7 a3.5 3.5 0 1 1 -2.9 -7.7 Z" transform="translate(-1 0)"/>
+      <rect x="-0.7" y="11" width="1.4" height="4"/>
+    </g>
+  </defs>
+  <symbol id="logo" viewBox="0 0 120 120"><g fill="currentColor">
+    <!-- d -->
+    <circle cx="34.5" cy="80" r="14.5" fill="none" stroke="currentColor" stroke-width="10"/>
+    <use href="#minaret" x="52"/>
+    <!-- b -->
+    <use href="#minaret" x="68"/>
+    <circle cx="85.5" cy="80" r="14.5" fill="none" stroke="currentColor" stroke-width="10"/>
+  </g>
+  <circle cx="109" cy="93.5" r="5.5" fill="#d9b44a"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5Z"/><path d="M12 6v14"/></symbol>
+  <symbol id="i-mosque" viewBox="0 0 24 24"><path d="M4 21V9M4 9l-1 0 1-4 1 4h-1M20 21V9M20 9h1l-1-4-1 4h1"/><path d="M7 21v-6a5 5 0 0 1 10 0v6"/><path d="M12 7v3M3 21h18"/><path d="M10 21v-3a2 2 0 0 1 4 0v3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5Z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></symbol>
+  <symbol id="i-load" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/></symbol>
+</svg>
+
+<div id="app">
+  <main class="view" id="view"><p class="empty">Yükleniyor…</p></main>
+  <nav class="tabs" aria-label="Sekmeler">
+    <button data-tab="home"><svg class="i"><use href="#i-home"/></svg>Ana Sayfa</button>
+    <button data-tab="daily"><svg class="i"><use href="#i-sun"/></svg>Günün Ayeti</button>
+    <button data-tab="quran"><svg class="i"><use href="#i-book"/></svg>Kuran</button>
+    <button data-tab="prayer"><svg class="i"><use href="#i-mosque"/></svg>Vakitler</button>
+    <button data-tab="settings"><svg class="i"><use href="#i-gear"/></svg>Ayarlar</button>
+  </nav>
+</div>
+
+<section class="reader" id="reader" hidden aria-label="Kuran okuyucu">
+  <header class="rbar">
+    <button id="rBack" aria-label="Geri"><svg class="i"><use href="#i-left"/></svg></button>
+    <div class="rtitle"><b id="rSurah"></b><small id="rInfo"></small></div>
+    <button id="rMeal" aria-label="Meali göster/gizle" aria-pressed="true"><svg class="i"><use href="#i-text"/></svg></button>
+    <button id="rTheme" aria-label="Koyu/aydınlık"><svg class="i"><use href="#i-contrast"/></svg></button>
+  </header>
+  <div class="bookwrap"><div class="book" id="book"></div></div>
+  <footer class="rfoot">
+    <button id="rNext" aria-label="Sonraki sayfa"><svg class="i"><use href="#i-left"/></svg>Sonraki</button>
+    <input type="range" id="rRange" min="1" max="604" value="1" aria-label="Sayfa">
+    <span class="pn" id="rPn">1</span>
+    <button id="rPrev" aria-label="Önceki sayfa">Önceki<svg class="i"><use href="#i-right"/></svg></button>
+  </footer>
+</section>
+
+<div class="player" id="player" hidden>
+  <button id="plGo" class="pi" style="width:auto;height:auto;border-radius:0;display:block;text-align:start"><b id="plT"></b><small id="plS"></small></button>
+  <button class="pp" id="plPP" aria-label="Oynat/duraklat"></button>
+  <button id="plX" aria-label="Durdur"><svg class="i"><use href="#i-x"/></svg></button>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" role="status"></div>
+<audio id="audio" preload="auto"></audio>
+
+<script src="js/meta.js"></script>
+<script src="js/prayer.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
