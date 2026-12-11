@@ -294,12 +294,10 @@ input[type=range]{width:100%;accent-color:var(--g)}
 @media (max-width:340px){.tabs button{font-size:10.5px}}
 /* Hoca okurken takip: okunan yere kadar ilerleyen yeşil çizgi (sağdan sola, hece hece dolar) */
 .ay.playing{background:transparent;box-shadow:none}
-.w{--p:0;--ul:#0b8a46;border-radius:4px;transition:color .15s;-webkit-touch-callout:none;
-  background:linear-gradient(to left,var(--ul) 0,var(--ul) calc(var(--p)*100%),transparent calc(var(--p)*100%)) no-repeat right bottom/100% 3px}
-:root[data-theme=dark] .w{--ul:#3fbf78}
+.w{--p:0;--ul:var(--rul,#0b8a46);border-radius:4px;-webkit-touch-callout:none}
+.w.wd,.w.cw{background:linear-gradient(to left,var(--ul) 0,var(--ul) calc(var(--p)*100%),transparent calc(var(--p)*100%)) no-repeat right bottom/100% 3px}
 .w.wd{--p:1}
-.w.cw{color:#075a30}
-:root[data-theme=dark] .w.cw{color:#bff0d2}
+.w.cw{color:var(--rcw,#075a30)}
 /* Tam ekran okuma */
 .live{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;background:var(--tex),var(--paper2);color:var(--pink);animation:lvIn .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes lvIn{from{transform:translateY(30px);opacity:0}}
@@ -345,3 +343,39 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .har summary::-webkit-details-marker{display:none}
 .har[open] summary{margin-bottom:6px}
 .hd .har .ar{margin:4px 0 0}
+/* Okuyucu temaları: mushaf çerçevesi, tezhipli sure başlığı, ayet gülleri */
+.reader .pg::before,.live .pg::before{inset:7px;border:2px solid var(--fr);border-radius:3px;opacity:1;
+  box-shadow:0 0 0 3px var(--paper),0 0 0 4.5px var(--fr2),inset 0 0 0 3px var(--paper),inset 0 0 0 4.5px var(--fr2)}
+.reader .pg{padding:22px 20px 30px}
+.sh{margin:10px 0 8px;padding:14px 19%;border:2px solid var(--fr,var(--pnum));border-radius:4px;color:var(--orn-ink,var(--pink));
+  background:var(--orn-pat,none) center/28px 28px repeat;box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 3.5px var(--fr2,var(--pline))}
+.sh::before{content:"";position:absolute;inset:7px 14%;background:var(--orn,transparent);border-radius:999px;box-shadow:0 0 0 2px var(--fr2,transparent)}
+.sh>*{position:relative}
+.sh .sa,.sh b{color:var(--orn-ink,var(--pnum))}
+.sh b{font-size:19px}
+.sh small{color:var(--orn-ink,var(--pmute));opacity:.85}
+.reader .an,.live .an{border:0;border-radius:0;background:var(--rose) center/contain no-repeat;color:var(--pink);min-width:1.95em;height:1.95em;font-size:.55em;font-weight:700;padding:0}
+.lz{color:var(--lafz,inherit)}
+.reader .ay.sel,.reader .ay:active{background:var(--rsel)}
+.pghead.arh{font-family:var(--ar);font-size:16px;color:var(--pnum);direction:rtl}
+/* Tema seçici */
+.thgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;max-height:60vh;overflow-y:auto;padding:4px 2px 10px}
+.thgrid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border-radius:14px;border:2px solid transparent;font-size:13px;font-weight:600;color:var(--ink)}
+.thgrid button[aria-pressed=true]{border-color:var(--g)}
+.thp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;aspect-ratio:3/4;border-radius:6px;border:3px double;overflow:hidden;box-shadow:0 2px 8px #0002}
+.thp i{display:block;width:80%;height:16px;border-radius:3px;background-size:14px 14px}
+.thp b{font-family:var(--ar);font-size:18px;font-weight:400}
+.thp em{width:22px;height:22px;background-size:contain;background-repeat:no-repeat}
+/* İndirme listesi */
+.dlist{max-height:55vh;overflow-y:auto}
+.dlist li{display:flex;align-items:center;gap:14px;padding:8px 14px;min-height:56px}
+.dlist .t{flex:1}
+.dlb{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:var(--g);border:1px solid var(--line)}
+.dlb.done{background:var(--g);color:#fff;border-color:var(--g)}
+.dlp{min-width:56px;text-align:center;font-weight:700;color:var(--g);font-size:14px}
+.dlist .dlb{flex:none;width:42px;min-height:0;height:42px;padding:0;justify-content:center;gap:0}
+.dlist .t{min-width:0}
+/* Performans: sayfalar birbirinden bağımsız çizilsin */
+.mp{contain:strict}
+.mp.measure{contain:none}
+.pf-copy{contain:strict}

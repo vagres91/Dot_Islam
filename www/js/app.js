@@ -24,7 +24,7 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = S.theme === 'dark' || (S.theme === 'system' && mq.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('meta[name=theme-color]').content = readerOpen ? (dark ? '#16120b' : '#efe1bd') : '#0b6b3a';
+  $('meta[name=theme-color]').content = readerOpen ? (window.RTHEMES && typeof curRTheme === 'function' ? curRTheme().page : (dark ? '#16120b' : '#efe1bd')) : '#0b6b3a';
 }
 mq.addEventListener?.('change', applyTheme);
 
@@ -312,6 +312,7 @@ function vSettings() {
   <div class="field"><label for="nm">Adın</label><input id="nm" type="text" value="${esc(S.name)}" placeholder="Selamlamada görünür" autocomplete="given-name"></div>
   <div class="field"><span class="lab">Tema</span><div class="radios">${[['system', 'Sistem'], ['light', 'Aydınlık'], ['dark', 'Koyu']].map(([k, t]) => `<label><input type="radio" name="th" value="${k}" ${S.theme === k ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
   <div class="field"><span class="lab">Hafız</span><div class="opts">${M.hafizlar.map(h => `<label class="opt"><input type="radio" name="rc" value="${h.id}" ${S.reciter === h.id ? 'checked' : ''}><span>${esc(h.ad)}<small>${esc(h.not)}</small></span><button class="play" data-sample="${h.id}" aria-label="${esc(h.ad)} örnek dinle">${ic('play')}</button></label>`).join('')}</div></div>
+  <div class="field"><span class="lab">İnternetsiz dinleme</span><button class="btn ghost" data-act="dlsheet" style="width:100%">${ic('dl')}Hafız seslerini indir</button></div>
   <div class="field"><label class="opt"><input type="checkbox" id="meal" ${S.meal ? 'checked' : ''}><span>Okurken Türkçe meali göster</span></label></div>
   <div class="field"><label for="ars">Arapça yazı boyutu: <span id="arsv">${S.arSize}</span></label><input id="ars" type="range" min="20" max="44" value="${S.arSize}"></div>
   <div class="field"><label for="trs">Meal yazı boyutu: <span id="trsv">${S.trSize}</span></label><input id="trs" type="range" min="14" max="26" value="${S.trSize}"></div>
@@ -542,16 +543,18 @@ function goBack() {
     const t = e.touches[0];
     if (e.touches.length !== 1 || t.clientX > EDGE || $('#splash')) { g = null; return; }
     g = { x: t.clientX, y: t.clientY, dx: 0, on: true };
+    addEventListener('touchmove', move, { capture: true, passive: false });
     e.stopPropagation();
   }, { capture: true, passive: true });
-  addEventListener('touchmove', e => {
-    if (!g) return;
+  const move = e => {
+    if (!g) { removeEventListener('touchmove', move, true); return; }
     const t = e.touches[0]; g.dx = t.clientX - g.x; const dy = Math.abs(t.clientY - g.y);
     if (g.dx < 12 && dy > 24) { g = null; reset(); return; }
     e.stopPropagation(); if (e.cancelable) e.preventDefault();
     show(Math.max(0, g.dx));
-  }, { capture: true, passive: false });
+  };
   const end = e => {
+    removeEventListener('touchmove', move, true);
     if (!g) return;
     const ok = g.dx > 80; g = null; e.stopPropagation(); reset();
     if (ok) { navigator.vibrate?.(10); goBack(); }
@@ -571,9 +574,11 @@ function splitWords(ar) {
   for (const t of toks) { if (ws.length && MARK_ONLY.test(t)) ws[ws.length - 1] += ' ' + t; else ws.push(t); }
   return ws;
 }
+// Allah lafzı (temaya göre renkli gösterilir)
+const isLafz = w => { const x = w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/ٱ/g, 'ا'); return /الله|لله/.test(x) && !/اللهو/.test(x); };
 function wordsHTML(ar) {
   const ws = splitWords(ar);
-  return ws.map((w, k) => `<span class="w" data-w="${k + 1}">${esc(w)}${k < ws.length - 1 ? ' ' : ''}</span>`).join('');
+  return ws.map((w, k) => `<span class="w${isLafz(w) ? ' lz' : ''}" data-w="${k + 1}">${esc(w)}${k < ws.length - 1 ? ' ' : ''}</span>`).join('');
 }
 // Kelime zamanlaması yoksa: ses süresini harf sayısına göre kelimelere dağıt
 function estSegs(i, durMs) {
@@ -590,14 +595,16 @@ function pageBlocks(p) {
     if (v.a === 1) {
       const s = Q.surahs[v.s - 1];
       out.push({ t: 'blk', html: `<div class="sh"><span class="sa">${esc(s.ar)}</span><b>${esc(sname(v.s))} Suresi</b><small>${s.t} · ${s.c} ayet</small></div>` });
-      if (v.s !== 1 && v.s !== 9) out.push({ t: 'blk', html: `<div class="bsm">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>` });
+      if (v.s !== 1 && v.s !== 9) out.push({ t: 'blk', html: `<div class="bsm">بِسْمِ <span class="lz">ٱللَّهِ</span> ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>` });
     }
     if (S.meal) out.push({ t: 'blk', html: `<div class="ay blk" data-i="${i}">${hn}<p class="ar" style="font-size:var(--ars)">${wordsHTML(v.ar)} <span class="an">${arNum(v.a)}</span></p><p class="tr" style="font-size:var(--trs)"><b>${v.a}</b>${esc(v.tr)}</p></div>` });
     else out.push({ t: 'inl', html: `<span class="ay" data-i="${i}">${wordsHTML(v.ar)} <span class="an">${arNum(v.a)}</span>${hn}</span> ` });
   }
   return out;
 }
-const headHTML = p => { const f = pages[p] ? ay(pages[p][0]) : null; return `<div class="pghead"><span>${f ? f.juz + '. Cüz' : ''}</span><span>${f ? esc(sname(f.s)) : ''}</span></div>`; };
+const headHTML = p => { const f = pages[p] ? ay(pages[p][0]) : null;
+  if (!S.meal && f) return `<div class="pghead arh"><span>${esc(Q.surahs[f.s - 1].ar)}</span><span>الجزء ${arNum(f.juz)}</span></div>`;
+  return `<div class="pghead"><span>${f ? f.juz + '. Cüz' : ''}</span><span>${f ? esc(sname(f.s)) : ''}</span></div>`; };
 const footHTML = (p, k, n) => `<div class="pgfoot">— ${p}${n > 1 ? ` · ${k + 1}/${n}` : ''} —</div>`;
 
 // Ölçerek ekran sayfalarına böl (kaydırma yok, sadece sayfa çevirme)
@@ -642,7 +649,10 @@ function paginate(p, W, H) {
 // ---------- Sayfa çevirme: StPageFlip (MIT, github.com/Nodlik/StPageFlip) ----------
 // Mushaf sağdan ciltlidir: kitap CSS ile aynalanır, böylece mevcut sayfa sol kenarından kalkıp sağa döner ve alttaki sonraki sayfa açılır.
 let pf = null, win = [], curS = 0, pendingRebuild = false, flipDone = null;
-const RP = 2; // mevcut mushaf sayfasının iki yanında hazırlanan mushaf sayfası
+const RP = 3; // mevcut mushaf sayfasının iki yanında hazırlanan mushaf sayfası
+const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 600 }) : setTimeout(f, 120));
+// Bir sonraki çevirmede kullanılacak sayfa kopyasını boşta hazırla (çevirme başında takılmasın)
+function prewarm() { idle(() => { try { const pg = pf?.getPageCollection()?.getPages(); pg?.[curS]?.prewarm?.(); } catch {} }); }
 const curEl = () => book.querySelector(`.mp[data-s="${curS}"]`);
 function setHeader() {
   const s = win[curS]; if (!s) return;
@@ -675,17 +685,17 @@ function buildBook(p, opt = {}) {
   pf.loadFromHTML(root.querySelectorAll('.mp'));
   pf.on('flip', e => {
     curS = e.data; setHeader(); markPlaying();
-    if (curS < 2 || curS > win.length - 3) pendingRebuild = true;
+    if (curS < 1 || curS > win.length - 2) pendingRebuild = true;
     if (flipDone) { const d = flipDone; flipDone = null; setTimeout(d, 30); }
   });
   pf.on('changeState', e => {
     flipping = e.data === 'read' ? null : e.data;
     if (e.data === 'read' && pendingRebuild) {
       pendingRebuild = false;
-      setTimeout(() => { if (!flipping && readerOpen) { const s = win[curS]; buildBook(s.p, { k: s.k }); markPlaying(); } }, 80);
-    }
+      setTimeout(() => idle(() => { if (!flipping && readerOpen) { const s = win[curS]; buildBook(s.p, { k: s.k }); markPlaying(); } }), 250);
+    } else if (e.data === 'read') prewarm();
   });
-  markPlaying();
+  markPlaying(); prewarm();
 }
 function showPage(p, keep) { const s = keep && win[curS]; buildBook(p, s ? { k: s.k } : {}); }
 function finishAnim() {}
@@ -759,11 +769,12 @@ let playIdx = null, playing = false, oneShot = false;
 const urlCache = new Map();
 // Kelime kelime takip için quran.com kayıtları (kelime zamanlamalı). Olmazsa alquran.cloud sesine düşer.
 const QC_IDS = { 'ar.alafasy': 7, 'ar.abdulbasitmurattal': 2, 'ar.abdurrahmaansudais': 3, 'ar.husary': 6, 'ar.minshawi': 9 };
-async function ayahAudio(i, rc = S.reciter) {
+async function ayahAudio(i, rc = S.reciter, net = false) {
   const n = globalNo(i), key = rc + n;
-  if (urlCache.has(key)) return urlCache.get(key);
+  if (!net && urlCache.has(key)) return urlCache.get(key);
   let res = null;
   const v = ay(i), id = QC_IDS[rc];
+  if (!net) { const off = await offlineAudio(rc, v.s, v.a).catch(() => null); if (off) { urlCache.set(key, off); return off; } }
   if (id) {
     try {
       const r = await fetch(`https://api.quran.com/api/v4/recitations/${id}/by_ayah/${v.s}:${v.a}`);
@@ -788,6 +799,88 @@ async function ayahAudio(i, rc = S.reciter) {
   }
   urlCache.set(key, res);
   return res;
+}
+// ---- İnternetsiz dinleme: hafız seslerini telefona indir ----
+const FS = () => window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.Filesystem : null;
+const dlIdx = store.get('dl', {});            // { reciter: { sure: true } }
+const dlSegs = new Map(), dlBase = {};
+async function baseUri(rc) { if (!dlBase[rc]) dlBase[rc] = (await FS().getUri({ path: `hafiz/${rc}`, directory: 'DATA' })).uri; return dlBase[rc]; }
+async function offlineAudio(rc, s, a) {
+  if (!FS() || !dlIdx[rc]?.[s]) return null;
+  const k = rc + ':' + s;
+  if (!dlSegs.has(k)) { try { const r = await FS().readFile({ path: `hafiz/${rc}/${s}.json`, directory: 'DATA', encoding: 'utf8' }); dlSegs.set(k, JSON.parse(r.data)); } catch { dlSegs.set(k, {}); } }
+  const url = window.Capacitor.convertFileSrc(`${await baseUri(rc)}/${s}/${a}.mp3`);
+  return { url, segs: dlSegs.get(k)[a] || null, offline: true };
+}
+let dlQueue = [], dlBusy = false, dlCur = null;
+function dlState(rc, s) { if (dlIdx[rc]?.[s]) return 'done'; if (dlCur && dlCur.rc === rc && dlCur.s === s) return 'run'; if (dlQueue.some(x => x.rc === rc && x.s === s)) return 'wait'; return 'none'; }
+function queueDl(rc, list) { for (const s of list) if (dlState(rc, s) === 'none') dlQueue.push({ rc, s }); runDl(); refreshDlSheet(); }
+async function dlOne(url, path) {
+  const F = FS();
+  if (F.downloadFile) { await F.downloadFile({ url, path, directory: 'DATA', recursive: true }); return; }
+  const b = await (await fetch(url)).blob();
+  const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(b); });
+  await F.writeFile({ path, data: b64, directory: 'DATA', recursive: true });
+}
+async function runDl() {
+  if (dlBusy || !FS()) return;
+  dlBusy = true;
+  while (dlQueue.length) {
+    dlCur = { ...dlQueue.shift(), done: 0 };
+    const { rc, s } = dlCur, n = Q.surahs[s - 1].c, segs = {};
+    let ok = true, next = 1;
+    const worker = async () => {
+      while (ok && next <= n) {
+        const a = next++, i = byRef.get(s + ':' + a);
+        try {
+          const r = await ayahAudio(i, rc, true);
+          await dlOne(r.url, `hafiz/${rc}/${s}/${a}.mp3`);
+          if (r.segs) segs[a] = r.segs;
+          dlCur.done++; refreshDlSheet();
+        } catch (e) { ok = false; }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (ok) {
+      try { await FS().writeFile({ path: `hafiz/${rc}/${s}.json`, data: JSON.stringify(segs), directory: 'DATA', encoding: 'utf8', recursive: true }); } catch {}
+      (dlIdx[rc] ??= {})[s] = true; store.set('dl', dlIdx); dlSegs.delete(rc + ':' + s);
+      for (let a = 1; a <= n; a++) urlCache.delete(rc + globalNo(byRef.get(s + ':' + a)));
+    } else { toast(`${sname(s)} indirilemedi. İnternet bağlantını kontrol et.`); dlQueue = dlQueue.filter(x => x.rc !== rc); }
+    dlCur = null; refreshDlSheet();
+  }
+  dlBusy = false; refreshDlSheet();
+}
+async function deleteDl(rc, s) {
+  try { await FS().rmdir({ path: `hafiz/${rc}/${s}`, directory: 'DATA', recursive: true }); } catch {}
+  try { await FS().deleteFile({ path: `hafiz/${rc}/${s}.json`, directory: 'DATA' }); } catch {}
+  if (dlIdx[rc]) delete dlIdx[rc][s]; store.set('dl', dlIdx); dlSegs.delete(rc + ':' + s);
+  for (let a = 1; a <= Q.surahs[s - 1].c; a++) urlCache.delete(rc + globalNo(byRef.get(s + ':' + a)));
+  refreshDlSheet();
+}
+function dlRow(rc, s) {
+  const st = dlState(rc, s), su = Q.surahs[s - 1];
+  const right = st === 'done' ? `<button class="dlb done" data-dldel="${s}" aria-label="Sil">${ic('check')}</button>`
+    : st === 'run' ? `<span class="dlp">%${Math.round(100 * dlCur.done / su.c)}</span>`
+    : st === 'wait' ? `<span class="dlp">Sırada</span>` : `<button class="dlb" data-dl="${s}" aria-label="İndir">${ic('dl')}</button>`;
+  return `<li data-s="${s}"><span class="num"><span>${s}</span></span><span class="t"><b>${esc(sname(s))}</b><small>${su.c} ayet</small></span>${right}</li>`;
+}
+function openDlSheet() {
+  if (!FS()) return toast('İndirme yalnızca telefondaki uygulamada çalışır');
+  const rc = S.reciter, n = Object.keys(dlIdx[rc] || {}).length;
+  openSheet(`<h3>İnternetsiz dinleme</h3>
+    <p class="trm" style="font-family:var(--ui);font-size:14px">${esc(hafizAd(rc))} · ${n}/114 sure indirildi. Tüm Kuran yaklaşık 600-900 MB yer kaplar. Hafızı Ayarlar'dan değiştirebilirsin. İndirilen sureye dokunursan silinir.</p>
+    <div class="row"><button class="btn" data-dlall="1">${ic('dl')}Tümünü indir</button>${dlQueue.length || dlBusy ? '<button class="btn ghost" data-dlstop="1">Durdur</button>' : ''}</div>
+    <ul class="list dlist" id="dlist">${Q.surahs.map(su => dlRow(rc, su.n)).join('')}</ul>`);
+}
+let dlT = 0;
+function refreshDlSheet() {
+  clearTimeout(dlT);
+  dlT = setTimeout(() => {
+    const l = $('#dlist'); if (!l || $('#sheet').hidden) return;
+    const rc = S.reciter;
+    l.querySelectorAll('li').forEach(li => { const s = +li.dataset.s, html = dlRow(rc, s); if (li.outerHTML !== html) li.outerHTML = html; });
+    const p = $('#sheet .trm'); if (p) p.innerHTML = p.innerHTML.replace(/\d+\/114/, Object.keys(dlIdx[rc] || {}).length + '/114');
+  }, 150);
 }
 function hafizAd(id) { return (M.hafizlar.find(h => h.id === id) || M.hafizlar[0]).ad; }
 let curSegs = null, curWord = 0, wordRaf = 0, curEls = [];
@@ -946,6 +1039,12 @@ document.addEventListener('click', async e => {
   else if (d.mode) { listMode = d.mode; render(); }
   else if (d.play) { closeSheet(); play(+d.play, !!d.one); openLive(); }
   else if (d.sample) { e.preventDefault(); const prev = S.reciter; S.reciter = d.sample; urlCache.clear(); await play(byRef.get('1:1'), true); S.reciter = prev; }
+  else if (d.rth) { S.rtheme = d.rth; saveS(); applyReaderTheme(); document.querySelectorAll('[data-rth]').forEach(x => x.setAttribute('aria-pressed', x.dataset.rth === S.rtheme)); pagCache.clear(); if (readerOpen) showPage(curPage, true); }
+  else if (d.dl) queueDl(S.reciter, [+d.dl]);
+  else if (d.dlall) queueDl(S.reciter, Q.surahs.map(x => x.n));
+  else if (d.dlstop) { dlQueue = []; refreshDlSheet(); toast('Kalan indirmeler durduruldu'); }
+  else if (d.dldel) deleteDl(S.reciter, +d.dldel);
+  else if (d.act === 'dlsheet') openDlSheet();
   else if (d.hbook) openHadisBook(d.hbook);
   else if (d.hback) closeHadisBook();
   else if (d.hmore) { hLimit += 30; $('#hres').innerHTML = hBookList(); }
@@ -963,10 +1062,20 @@ document.addEventListener('click', async e => {
 $('#scrim').addEventListener('click', () => closeSheet());
 $('#rBack').addEventListener('click', () => closeReader());
 $('#rMeal').addEventListener('click', () => { S.meal = !S.meal; saveS(); $('#rMeal').setAttribute('aria-pressed', S.meal); buildBook(curPage, { ayah: win[curS]?.ids[0] }); });
-$('#rTheme').addEventListener('click', () => {
-  const dark = document.documentElement.dataset.theme === 'dark';
-  S.theme = dark ? 'light' : 'dark'; saveS(); applyTheme();
-});
+$('#rTheme').addEventListener('click', openThemes);
+// ---- Okuyucu temaları ----
+if (!S.rtheme) S.rtheme = S.theme === 'dark' ? 'gece' : 'klasik';
+const curRTheme = () => RTHEMES.find(t => t.id === S.rtheme) || RTHEMES[0];
+function applyReaderTheme() {
+  const th = curRTheme();
+  for (const el of [$('#reader'), $('#live')]) { for (const [k, v] of Object.entries(th.vars)) el.style.setProperty(k, v); el.dataset.rdark = th.dark ? '1' : '0'; }
+  applyTheme();
+}
+function openThemes() {
+  openSheet(`<h3>Okuma teması</h3><p class="trm" style="font-family:var(--ui);font-size:14px">${RTHEMES.length} tema. Dokununca hemen uygulanır.</p>
+    <div class="thgrid">${RTHEMES.map(t => `<button data-rth="${t.id}" aria-pressed="${t.id === S.rtheme}"><span class="thp" style='background:${t.paper};border-color:${t.acc}'><i style='background-image:${t.vars['--orn-pat']}'></i><b style="color:${t.ink}">بِسْمِ <span style="color:${t.vars['--lafz']}">ٱللَّهِ</span></b><em style='background-image:${t.vars['--rose']}'></em></span>${esc(t.ad)}</button>`).join('')}</div>`);
+}
+applyReaderTheme();
 
 // ================== İLK AÇILIŞ ==================
 function onboarding() {
