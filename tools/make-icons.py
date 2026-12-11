@@ -11,7 +11,7 @@ def icon(bg=True, scale=0.78, color='#ffffff'):
 open('assets/icon.svg','w').write(icon())
 open('assets/fg.svg','w').write(icon(bg=False,scale=0.55))
 open('assets/bg.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024"><defs>{grad}</defs><rect width="120" height="120" fill="url(#g)"/></svg>')
-splash=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 270" width="2732" height="2732" style="color:#ffffff"><defs>{defs}</defs><rect width="270" height="270" fill="#0b6b3a"/><g transform="translate(105 95) scale(0.5)">{inner}</g><text x="135" y="178" font-family="serif" font-size="13" fill="#ffffff" text-anchor="middle">Dot İslam</text></svg>'
+splash=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 270" width="2732" height="2732" style="color:#ffffff"><defs>{defs}</defs><rect width="270" height="270" fill="#0b6b3a"/><g transform="translate(105 95) scale(0.5)">{inner}</g><text x="135" y="178" font-family="serif" font-size="13" fill="#ffffff" text-anchor="middle">db İslam</text></svg>'
 open('assets/splash.svg','w').write(splash)
 open('assets/splash-dark.svg','w').write(splash.replace('#0b6b3a','#08311d'))
 open('www/img/icon.svg','w').write(icon().replace(' width="1024" height="1024"',''))

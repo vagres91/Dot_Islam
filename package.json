@@ -2,7 +2,7 @@
   "name": "dot-islam",
   "version": "1.0.0",
   "private": true,
-  "description": "Dot \u0130slam: Kuran, meal, namaz vakitleri, g\u00fcn\u00fcn ayeti",
+  "description": "db \u0130slam: Kuran, meal, namaz vakitleri, g\u00fcn\u00fcn ayeti",
   "scripts": {
     "serve": "npx serve www -l 5173"
   },

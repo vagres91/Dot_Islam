@@ -1,4 +1,4 @@
-// Dot İslam ana uygulama
+// db İslam ana uygulama
 {
 const M = window.META, P = window.PRAYER;
 const $ = (s, r = document) => r.querySelector(s);
@@ -139,7 +139,7 @@ function vHome() {
   const friday = new Date().getDay() === 5 ? '<div class="count">Hayırlı cumalar</div>' : '';
   return `
   <section class="hero">
-    <div class="brand"><svg class="logo" viewBox="0 0 120 120"><use href="#logo"/></svg>Dot İslam
+    <div class="brand"><svg class="logo" viewBox="0 0 120 120"><use href="#logo"/></svg>db İslam
       <small>${esc(trDate(new Date()))}<br>${esc(S.loc.name)}</small></div>
     <h1 class="greet">${greeting()}${name}</h1>
     ${first ? `<div class="count">${countText(first)}</div>` : ''}
@@ -326,7 +326,7 @@ function vSettings() {
     <div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="btn ghost" data-act="ntest">Deneme bildirimi</button><button class="btn ghost" data-act="exact" id="exactBtn" hidden>Tam zamanında bildirim izni</button></div>
   </div>
   <div class="field"><span class="lab">Konum</span><div class="card loc" style="padding:10px 14px">${ic('pin')}<b>${esc(S.loc.name)}</b><button class="btn ghost" data-act="city">Değiştir</button></div></div>
-  <p class="note">Dot İslam <span id="ver"></span> · Kuran metni ve meal: alquran.cloud (Diyanet İşleri meali) · Sesler: islamic.network, quran.com · Ezan kayıtları: Wikimedia Commons (özgür lisanslı) · Hadisler: hadith-api</p>`;
+  <p class="note">db İslam <span id="ver"></span> · Kuran metni ve meal: alquran.cloud (Diyanet İşleri meali) · Sesler: islamic.network, quran.com · Ezan kayıtları: Wikimedia Commons (özgür lisanslı) · Hadisler: hadith-api</p>`;
 }
 function bindSettings() {
   fetch('version.json').then(r => r.json()).then(v => { const e = $('#ver'); if (e && v.build) e.textContent = 'v' + (v.name || '1.0.' + v.build); }).catch(() => {});
@@ -973,7 +973,7 @@ function onboarding() {
   const o = document.createElement('div');
   o.className = 'onb';
   o.innerHTML = `<form class="box"><svg class="logo" viewBox="0 0 120 120" style="color:#fff"><use href="#logo"/></svg>
-    <h1>Dot İslam</h1><p>Hoş geldin. Sana nasıl hitap edelim?</p>
+    <h1>db İslam</h1><p>Hoş geldin. Sana nasıl hitap edelim?</p>
     <input id="onbName" type="text" placeholder="Adın" autocomplete="given-name" required>
     <button class="btn" type="submit">Başla</button></form>`;
   document.body.append(o);

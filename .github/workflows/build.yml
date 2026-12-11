@@ -117,5 +117,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           N=${{ github.run_number }}
-          gh release create "build-$N" out/DotIslam.apk --target "$GITHUB_SHA" --title "Dot İslam v$(cat out/version.txt)" --notes "Otomatik derleme #$N"
+          gh release create "build-$N" out/DotIslam.apk --target "$GITHUB_SHA" --title "db İslam v$(cat out/version.txt)" --notes "Otomatik derleme #$N"
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
