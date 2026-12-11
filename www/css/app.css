@@ -283,3 +283,17 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .mp.measure{position:absolute!important;left:-10000px;top:0;visibility:hidden;pointer-events:none}
 .mp.measure .pg{position:absolute;inset:0}
 .pgfoot{margin-top:auto;padding-top:6px}
+/* Haftalık tablo dar ekranlara sığsın */
+.week{table-layout:fixed}
+.week th,.week td{padding:7px 2px;font-size:13px}
+.week th:first-child,.week td:first-child{width:22%}
+@media (max-width:380px){.week th,.week td{font-size:11.5px;padding:6px 1px}.week th:first-child,.week td:first-child{width:20%}}
+@media (max-width:340px){.tabs button{font-size:10.5px}}
+/* Hoca okurken takip: ayetin altında yeşil çizgi, okunan kelime vurgulu */
+.ay.playing{background:transparent;box-shadow:none}
+.ay.playing .ar,.flow .ay.playing{text-decoration:underline;text-decoration-color:#0b8a46;text-decoration-thickness:2px;text-underline-offset:.5em;text-decoration-skip-ink:none}
+:root[data-theme=dark] .ay.playing .ar,:root[data-theme=dark] .flow .ay.playing{text-decoration-color:#3fbf78}
+.w{border-radius:6px;transition:background .15s,color .15s;-webkit-touch-callout:none}
+.w.cw{background:#0b6b3a26;color:#075a30;text-decoration:underline;text-decoration-color:#0b8a46;text-decoration-thickness:4px;text-underline-offset:.5em;text-decoration-skip-ink:none}
+:root[data-theme=dark] .w.cw{background:#3fbf7833;color:#bff0d2;text-decoration-color:#3fbf78}
+.mp .pg{-webkit-user-select:none;user-select:none}
