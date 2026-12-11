@@ -431,7 +431,6 @@ function beginFlip(dir, grabY) {
   if (dir > 0) { under = nb; top = cur; } else { under = cur; top = nb; }
   const st = top.querySelector('.pg').scrollTop;
   under.className = 'page under';
-  if (dir < 0) under.classList.add('was-cur');
   top.className = 'page top';
   top.style.width = W + 'px'; top.style.height = H + 'px';
   const clip = mkClip(top);
@@ -444,48 +443,64 @@ function beginFlip(dir, grabY) {
   shade.querySelectorAll('i').forEach(i => { i.style.top = -Mx + 'px'; i.style.height = 2 * Mx + 'px'; });
   book.append(clip, fclip, shade);
   top.querySelector('.pg').scrollTop = st;
-  flipping = { dir, target, top, under, clip, fclip, flap, shade, W, H, Mx, gy: grabY ?? H * 0.62, x: dir > 0 ? 0 : W, tilt: 0 };
+  const gy = grabY ?? H * 0.62;
+  // durum: katlama çizgisi bir noktadan (lx,ly) geçer, normali a açısında (0 = dikey çizgi)
+  flipping = { dir, target, top, under, clip, fclip, flap, shade, W, H, Mx, gy, lx: dir > 0 ? 0 : W, ly: gy, a: 0 };
+  flipping.goal = { lx: flipping.lx, ly: gy, a: 0 };
   drawFold();
   return true;
 }
-// x: katlama çizgisinin sayfa üzerindeki konumu (0 = hiç çevrilmemiş, W = tamamen çevrilmiş)
 function drawFold() {
   const f = flipping; if (!f) return;
-  const { W, Mx, gy } = f;
-  const p = Math.max(0, Math.min(1, f.x / W));
-  const phi = f.tilt * (1 - p);                       // köşeden tutulunca hafif eğim, sona doğru düzleşir
-  const deg = phi * 180 / Math.PI;
-  const frame = `translate(${f.x}px,${gy}px) rotate(${-deg}deg)`;
-  const back = `rotate(${deg}deg) translate(${-f.x}px,${-gy}px)`;
+  const { W, H, Mx, lx, ly, a } = f;
+  const deg = a * 180 / Math.PI;
+  const frame = `translate(${lx}px,${ly}px) rotate(${deg}deg)`;
+  const back = `rotate(${-deg}deg) translate(${-lx}px,${-ly}px)`;
   f.clip.style.transform = frame;
   f.top.style.transform = `translate(0px,${Mx}px) ${back}`;
   f.fclip.style.transform = frame;
   f.flap.style.transform = `translate(0px,${Mx}px) scale(-1,1) ${back}`;
   f.shade.style.transform = frame;
-  const fw = Math.max(1, f.x);                         // kanadın genişliği
+  // kanadın genişliği: katlanan köşelerin çizgiye en uzak mesafesi
+  const nx = Math.cos(a), ny = Math.sin(a);
+  let fw = 0;
+  for (const [cx, cy] of [[0, 0], [0, H], [W, 0], [W, H]]) { const s = (cx - lx) * nx + (cy - ly) * ny; if (s < 0) fw = Math.max(fw, -s); }
+  fw = Math.max(1, Math.min(fw, W * 1.5));
+  const p = Math.max(0, Math.min(1, lx / W));
+  const k = Math.sin(p * Math.PI);
   const [s1, s2, s3] = f.shade.children;
-  const k = Math.sin(p * Math.PI);                      // ortada en derin gölge
-  s1.style.cssText += `;left:${-28 - 30 * k}px;width:${28 + 30 * k}px;opacity:${0.35 + 0.5 * k}`;   // alttaki sayfada kat gölgesi
-  s2.style.cssText += `;left:0;width:${fw}px;opacity:${0.6 + 0.4 * k}`;                              // kanadın kıvrım ışığı
-  s3.style.cssText += `;left:${fw}px;width:${14 + 26 * k}px;opacity:${0.25 + 0.55 * k}`;             // kanadın üst sayfaya düşen gölgesi
+  s1.style.left = (-26 - 30 * k) + 'px'; s1.style.width = (26 + 30 * k) + 'px'; s1.style.opacity = 0.3 + 0.5 * k;
+  s2.style.left = '0px'; s2.style.width = fw + 'px'; s2.style.opacity = 0.7 + 0.3 * k;
+  s3.style.left = fw + 'px'; s3.style.width = (12 + 26 * k) + 'px'; s3.style.opacity = 0.25 + 0.55 * k;
 }
-function animateTo(xEnd, done) {
-  const f = flipping; const x0 = f.x, t0 = performance.now();
-  const dist = Math.abs(xEnd - x0) / f.W, dur = 180 + 300 * dist;
-  anim = { done, xEnd, raf: 0 };
+// Sürüklerken hedefe yumuşakça yaklaş (parmağı takip et, sıçrama olmasın)
+let follow = 0;
+function followLoop() {
+  const f = flipping;
+  if (!f || !drag || !drag.on) { follow = 0; return; }
+  const g = f.goal, k = 0.45;
+  f.lx += (g.lx - f.lx) * k; f.ly += (g.ly - f.ly) * k; f.a += (g.a - f.a) * k;
+  drawFold();
+  follow = requestAnimationFrame(followLoop);
+}
+function animateTo(lxEnd, done) {
+  const f = flipping; const s = { lx: f.lx, ly: f.ly, a: f.a }, t0 = performance.now();
+  const dist = Math.abs(lxEnd - s.lx) / f.W, dur = 160 + 280 * Math.min(1, dist);
+  anim = { done, lxEnd, raf: 0 };
   const step = now => {
     if (!anim) return;
     const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
-    f.x = x0 + (xEnd - x0) * e; drawFold();
+    f.lx = s.lx + (lxEnd - s.lx) * e; f.a = s.a * (1 - e); drawFold();
     if (t < 1) anim.raf = requestAnimationFrame(step); else { const d = anim.done; anim = null; d(); }
   };
   anim.raf = requestAnimationFrame(step);
 }
-function finishAnim() { if (anim) { cancelAnimationFrame(anim.raf); const a = anim; anim = null; flipping.x = a.xEnd; a.done(); } }
+function finishAnim() { if (anim) { cancelAnimationFrame(anim.raf); const a = anim; anim = null; flipping.lx = a.lxEnd; flipping.a = 0; a.done(); } }
 function settle(complete) {
   const f = flipping;
-  const xEnd = complete ? (f.dir > 0 ? f.W : 0) : (f.dir > 0 ? 0 : f.W);
-  animateTo(xEnd, () => {
+  cancelAnimationFrame(follow); follow = 0;
+  const lxEnd = complete ? (f.dir > 0 ? f.W * 1.02 : 0) : (f.dir > 0 ? 0 : f.W * 1.02);
+  animateTo(lxEnd, () => {
     const { top, under, clip, fclip, shade } = f;
     const turned = complete;
     const keep = (f.dir > 0) === turned ? under : top;  // ekranda kalacak sayfa
@@ -502,16 +517,16 @@ function settle(complete) {
   });
 }
 function flip(dir, onDone) {
-  if (beginFlip(dir)) { flipping.onDone = onDone; flipping.tilt = 0.12; settle(true); }
+  if (beginFlip(dir)) { flipping.onDone = onDone; flipping.a = dir > 0 ? -0.08 : 0.08; settle(true); }
 }
 
-// sürükleme
+// sürükleme: sayfanın serbest kenarı (sol kenar) parmağın altına gelir
 let drag = null, suppressClick = false;
 book.addEventListener('pointerdown', e => {
   if (anim) finishAnim();
   suppressClick = false;
   const r = book.getBoundingClientRect();
-  drag = { x: e.clientX, y: e.clientY, ry: e.clientY - r.top, id: e.pointerId, on: false, hist: [[e.clientX, performance.now()]] };
+  drag = { x: e.clientX, y: e.clientY, rx: r.left, ry: r.top, gy: e.clientY - r.top, gx: e.clientX - r.left, id: e.pointerId, on: false, hist: [[e.clientX, performance.now()]] };
 });
 book.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId) return;
@@ -519,30 +534,35 @@ book.addEventListener('pointermove', e => {
   if (Math.abs(dx) > 8 || Math.abs(dy) > 8) suppressClick = true;
   if (!drag.on) {
     if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      if (!beginFlip(dx > 0 ? 1 : -1, drag.ry)) { drag = null; return; }
-      drag.on = true; drag.dir = flipping.dir; drag.x = e.clientX - (dx > 0 ? 1 : -1) * 10;
+      if (!beginFlip(dx > 0 ? 1 : -1, drag.gy)) { drag = null; return; }
+      drag.on = true;
       try { book.setPointerCapture(e.pointerId); } catch {}
+      follow = requestAnimationFrame(followLoop);
     } else return;
   }
   const f = flipping; if (!f) return;
-  const d = e.clientX - drag.x;
-  f.x = f.dir > 0 ? Math.max(0, Math.min(f.W, d * 1.15)) : Math.max(0, Math.min(f.W, f.W + d * 1.15));
-  // parmağın dikey hareketi ve tutulan yükseklik köşeyi kıvırır
-  const t = ((drag.ry / f.H) - 0.5) * 0.5 + (e.clientY - drag.y) / f.H * 0.8;
-  f.tilt = Math.max(-0.45, Math.min(0.45, t)) * (f.dir > 0 ? 1 : -1);
-  drawFold();
+  const fx = e.clientX - drag.rx, fy = e.clientY - drag.ry;
+  // Kenar noktası E: sonraki sayfada sol kenar parmağa gelir; önceki sayfada cilt tarafından parmakla birlikte açılır
+  const ex = f.dir > 0 ? Math.max(0, fx) : Math.max(0, Math.min(2 * f.W, 2 * f.W + (fx - drag.gx) * 2.1));
+  const g = f.goal;
+  g.lx = ex / 2;
+  g.ly = (f.gy + fy) / 2;
+  g.a = Math.max(-0.5, Math.min(0.5, Math.atan2(fy - f.gy, Math.max(30, ex))));
   drag.hist.push([e.clientX, performance.now()]); if (drag.hist.length > 6) drag.hist.shift();
   e.preventDefault();
 }, { passive: false });
 const upH = e => {
   if (!drag || drag.id !== e.pointerId) return;
   if (drag.on && flipping) {
+    const f = flipping;
+    f.lx = f.goal.lx; f.ly = f.goal.ly; f.a = f.goal.a;
     const h = drag.hist, a = h[0], b = h[h.length - 1];
     const v = (b[0] - a[0]) / Math.max(1, b[1] - a[1]);  // px/ms
-    const prog = flipping.dir > 0 ? flipping.x / flipping.W : 1 - flipping.x / flipping.W;
-    const flick = flipping.dir > 0 ? v > 0.35 : v < -0.35;
-    const back = flipping.dir > 0 ? v < -0.35 : v > 0.35;
-    settle(!back && (prog > 0.33 || flick));
+    const prog = f.dir > 0 ? f.lx / f.W : 1 - f.lx / f.W;
+    const flick = f.dir > 0 ? v > 0.3 : v < -0.3;
+    const back = f.dir > 0 ? v < -0.3 : v > 0.3;
+    drag.on = false;
+    settle(!back && (prog > 0.28 || flick));
   }
   drag = null;
 };

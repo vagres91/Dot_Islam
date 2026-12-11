@@ -263,3 +263,6 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .sp-msg{min-height:44px;max-width:300px;text-align:center;font-size:15px;opacity:.9;padding:0 16px}
 .spin-ring{stroke-dasharray:22 66;stroke-dashoffset:0;animation:spr 1s linear infinite;transform-origin:60px 84px}
 @keyframes spr{to{transform:rotate(270deg)}}
+:root[data-theme=dark] .flapin{background:linear-gradient(90deg,#00000055 0,#0000 14%,#0000 86%,#00000022 100%),var(--tex),#2b2416}
+@media (max-width:360px){.greet{font-size:30px}.count{font-size:17px}.next .big{font-size:32px}.tabs button{font-size:11px}.page-title h1{font-size:28px}.rfoot button{padding:0 4px}.times li{font-size:16px}.times .tm{font-size:19px}}
+@media (min-width:700px){.reader .bookwrap{max-width:760px;width:100%;margin:0 auto}.rbar,.rfoot{max-width:760px;width:100%;margin:0 auto}}
