@@ -1,0 +1,6 @@
+/tmp/pf/package/dist:
+js
+
+/tmp/pf/package/dist/js:
+page-flip.browser.js
+page-flip.module.js
