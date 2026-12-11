@@ -59,8 +59,12 @@
   async function token() { const r = await FA().getIdToken(); if (!r?.token) throw new Error('token'); return r.token; }
   async function pull(uid) {        // → { data, ut } ya da { data: null }
     const r = await fetch(docUrl(uid), { headers: { Authorization: 'Bearer ' + await token() } });
-    if (r.status === 404) return { data: null, ut: null };
-    if (!r.ok) throw new Error('pull ' + r.status);
+    if (r.status === 404) {
+      const e = await r.json().catch(() => ({}));
+      if (/database/i.test(e?.error?.message || '')) throw new Error('nodb');
+      return { data: null, ut: null };
+    }
+    if (!r.ok) throw new Error(r.status === 403 ? 'rules' : 'pull ' + r.status);
     const j = await r.json();
     let data = null; try { data = JSON.parse(j.fields?.data?.stringValue || 'null'); } catch {}
     return { data, ut: j.updateTime };
@@ -72,7 +76,7 @@
       body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify(data) }, name: { stringValue: String(data.name?.v || '') }, updated: { timestampValue: new Date().toISOString() } } })
     });
     if (r.status === 400 || r.status === 409 || r.status === 412) return false;
-    if (!r.ok) throw new Error('push ' + r.status);
+    if (!r.ok) throw new Error(r.status === 403 ? 'rules' : 'push ' + r.status);
     return true;
   }
   const linked = () => !!(P.acct && curUid && P.acct.uid === curUid);
@@ -91,8 +95,8 @@
           if (remote && JSON.stringify(merged) === JSON.stringify(remote)) break;
           if (await push(uid, merged, ut)) break;
         }
-        delete P.firstLink; P.synced = now(); save(); lastErr = false; return true;
-      } catch (e) { lastErr = true; return false; }
+        delete P.firstLink; P.synced = now(); save(); lastErr = false; emit('status'); return true;
+      } catch (e) { lastErr = e instanceof TypeError ? 'net' : (e?.message || 'err'); console.warn('[sync]', e); emit('status'); return false; }
       finally { busy = null; if (again) { again = false; setTimeout(syncNow, 300); } }
     })();
     return busy;
@@ -110,6 +114,7 @@
     on(f) { subs.push(f); },
     get(k, d) { const x = field(P, k).v; return x == null ? d : x; },
     set(k, v) { const x = field(P, k); if (JSON.stringify(x.v) === JSON.stringify(v)) return; P.data[k] = { v, t: now() }; save(); schedule(); },
+    seed(k, v) { if (v == null || P.data[k]) return; P.data[k] = { v, t: 1 }; save(); schedule(); },   // yoksa düşük öncelikle yaz
     notes() { const o = {}; for (const [r, x] of Object.entries(P.data.notes || {})) if (x.v) o[r] = x.v; return o; },
     setNote(ref, text) { (P.data.notes ||= {})[ref] = { v: text || null, t: now() }; save(); schedule(); },
     list() { return ids.map(id => { const p = load(id); return { id, name: field(p, 'name').v || 'İsimsiz', email: p.acct?.email || null, cur: id === P.id }; }); },
@@ -146,6 +151,7 @@
   window.PROF = API;
   document.addEventListener('visibilitychange', () => { if (document.hidden) API.flush(); else syncNow(); });
   if (canSync) {
+    setInterval(() => { if (!document.hidden) syncNow(); }, 15000);   // açıkken öbür cihazın değişikliklerini çek
     const setUid = u => { const was = curUid; curUid = u?.uid || null; if (curUid && curUid !== was) syncNow(); };
     try { FA().addListener?.('authStateChange', ch => setUid(ch?.user)); } catch {}
     Promise.resolve().then(() => FA().getCurrentUser()).then(r => setUid(r?.user)).catch(() => {});

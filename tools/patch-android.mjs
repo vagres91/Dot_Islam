@@ -35,7 +35,7 @@ if (!x.includes('androidx.core.content.FileProvider')) throw new Error('Manifest
 // Eklenti
 const pkgDir = 'android/app/src/main/java/com/dotislam/app';
 copyFileSync('tools/android/AppUpdaterPlugin.java', pkgDir + '/AppUpdaterPlugin.java');
-for (const f of ['WidgetsPlugin.java', 'DotWidgets.java']) copyFileSync('tools/android/' + f, pkgDir + '/' + f);
+for (const f of ['WidgetsPlugin.java', 'DotWidgets.java', 'UpdateWorker.java']) copyFileSync('tools/android/' + f, pkgDir + '/' + f);
 writeFileSync(pkgDir + '/MainActivity.java', `package com.dotislam.app;
 
 import android.os.Bundle;
@@ -47,6 +47,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(WidgetsPlugin.class);
         super.onCreate(savedInstanceState);
+        try { UpdateWorker.schedule(this); } catch (Exception ignored) {}
     }
 }
 `);
@@ -55,6 +56,12 @@ const gr = 'android/app/build.gradle';
 let g = readFileSync(gr, 'utf8');
 g = g.replace(/versionCode \d+/, 'versionCode ' + run).replace(/versionName "[^"]*"/, `versionName "${name}"`);
 // Sabit imza: her derleme aynı anahtarla imzalanmazsa Android güncellemeyi kurmaz
+// Arka planda güncelleme kontrolü (UpdateWorker)
+if (!g.includes('androidx.work:work-runtime')) g += `
+dependencies {
+    implementation 'androidx.work:work-runtime:2.9.1'
+}
+`;
 if (!g.includes('signingConfigs.dotislam')) g += `
 android {
     signingConfigs {

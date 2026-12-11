@@ -15,12 +15,22 @@ const store = {
 };
 const S = Object.assign({ name: '', theme: 'system', reciter: 'ar.alafasy', meal: true, arSize: 28, trSize: 17,
   loc: { name: 'İstanbul', lat: 41.01, lng: 28.98, tz: 'Europe/Istanbul' } }, store.get('settings', {}));
-const saveS = () => store.set('settings', S);
+// Hafız, tema, okuyucu teması ve meal tercihi profile aittir ve cihazlar arasında eşitlenir.
+// Yazı boyutu, sayfa çevirme, bildirimler ve konum cihaza özeldir.
+const PREF_KEYS = ['reciter', 'theme', 'rtheme', 'meal'];
+const saveS = () => { store.set('settings', S); for (const k of PREF_KEYS) if (S[k] !== undefined) window.PROF.set('p.' + k, S[k]); };
 // Kalınan yerler, notlar ve ad seçili profile aittir (js/profile.js)
 const PR = window.PROF;
 let notes = PR.notes();                 // { "2:255": "metin" }
 let lastPage = PR.get('lastPage', 1);
 S.name = PR.get('name', S.name || '');
+function loadPrefs() {           // profildeki tercihleri S'ye uygula; değişenleri döndür
+  const ch = [];
+  for (const k of PREF_KEYS) { const v = PR.get('p.' + k); if (v != null && JSON.stringify(v) !== JSON.stringify(S[k])) { S[k] = v; ch.push(k); } }
+  return ch;
+}
+loadPrefs();
+for (const k of PREF_KEYS) PR.seed('p.' + k, S[k]);
 
 // ---------- tema ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -763,11 +773,40 @@ async function checkUpdates() {
     const u = await U.check(9000);
     if (u === null) { const v = await fetch('version.json').then(r => r.json()).catch(() => ({})); toast(`En güncel sürümdesin${v.name ? ' (v' + v.name + ')' : ''}`); return done(); }
     if (u === false) { toast('Kontrol edilemedi. İnternet bağlantını kontrol et.'); return done(); }
+    if (!b) toast(`Yeni sürüm (v${verName(u.n)}) indiriliyor…`);
     const r = await U.install(u, p => { if (b) b.lastChild.textContent = `Yeni sürüm indiriliyor… %${p}`; });
     if (r?.status === 'permission') toast('Güncelleme için "bilinmeyen uygulamaları yükle" iznini ver, sonra tekrar dene');
     done();
   } catch { toast('Güncelleme indirilemedi, sonra tekrar dene'); done(); }
 }
+// Uygulama açıkken de yarım saatte bir (ve uygulamaya dönünce) yeni sürüm var mı bak; varsa bildirim + üstte "Güncelle" şeridi.
+// Uygulama kapalıyken aynı kontrolü Android tarafında UpdateWorker yapar (aynı bildirim no: 7001, çift bildirim olmaz).
+const verName = n => { const k = Math.max(0, n - 11); return `1.${Math.floor(k / 10)}.${k % 10}`; };
+let lastUpdChk = Date.now(), updShown = 0;
+async function bgUpdateCheck() {
+  const U = window.diUpdate; if (!U || !window.Capacitor?.isNativePlatform?.()) return;
+  lastUpdChk = Date.now();
+  const u = await U.check(9000).catch(() => false); if (!u || !u.n) return;
+  showUpdBar(u);
+  if (store.get('updNotified', 0) >= u.n) return;
+  store.set('updNotified', u.n);
+  try {
+    const L = LN(); if (!L) return;
+    await L.createChannel({ id: 'update_v1', name: 'Güncellemeler', description: 'Yeni sürüm çıkınca haber verir', importance: 3 });
+    await L.schedule({ notifications: [{ id: 7001, title: 'Güncelleme var', body: `db İslam ${verName(u.n)} hazır. Dokun, güncelle.`, channelId: 'update_v1', smallIcon: 'ic_stat_name', iconColor: '#0b6b3a', schedule: { at: new Date(Date.now() + 1000) } }] });
+  } catch {}
+}
+function showUpdBar(u) {
+  if (updShown === u.n) return; updShown = u.n;
+  $('#updBar')?.remove();
+  const el = document.createElement('button');
+  el.id = 'updBar'; el.className = 'updbar'; el.dataset.act = 'upd';
+  el.innerHTML = `${ic('dl')}<span>Yeni sürüm hazır <b>v${verName(u.n)}</b></span><em>Güncelle</em>`;
+  document.body.append(el);
+}
+setInterval(() => { if (!document.hidden) bgUpdateCheck(); }, 30 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastUpdChk > 15 * 60 * 1000) bgUpdateCheck(); });
+setTimeout(bgUpdateCheck, 60 * 1000);
 // p: mushaf sayfası; opt.k: ekran sayfası sırası, opt.ayah: bu ayetin olduğu ekranı aç
 function buildBook(p, opt = {}) {
   if (pf) { try { pf.destroy(); } catch {} pf = null; }
@@ -1170,7 +1209,7 @@ document.addEventListener('click', async e => {
   else if (d.dlstop) { dlQueue = []; refreshDlSheet(); toast('Kalan indirmeler durduruldu'); }
   else if (d.dldel) deleteDl(dlRc, +d.dldel);
   else if (d.act === 'dlsheet') openDlSheet();
-  else if (d.act === 'upd') checkUpdates();
+  else if (d.act === 'upd') { $('#updBar')?.remove(); updShown = 0; checkUpdates(); }
   else if (d.hbook) openHadisBook(d.hbook);
   else if (d.hresume) { const h = PR.get('hadis'); if (h) openHadisBook(h.b, h.i); }
   else if (d.act === 'prof') openProfiles();
@@ -1219,13 +1258,19 @@ function openProfiles() {
     <div class="opts">${list.map(p => `<div class="opt prow${p.cur ? ' cur' : ''}"><button class="pbtn" data-psw="${p.id}">${ic(p.cur ? 'check' : 'user')}<span>${esc(p.name)}${p.email ? `<small>${esc(p.email)}</small>` : ''}</span></button>${list.length > 1 ? `<button class="play" data-pdel="${p.id}" aria-label="${esc(p.name)} profilini sil">${ic('x')}</button>` : ''}</div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><input id="pnName" type="text" placeholder="Yeni profil adı" autocomplete="off"><button class="btn" data-act="pnew">Ekle</button></div>
     ${PR.canSync ? `<h3 style="margin-top:22px">Diğer cihazlarla eşitle</h3>
-    ${PR.account ? `<div class="pacct">${ic('check')}<span><b>${esc(PR.account.email)}</b><small>${PR.needsLogin ? 'Eşitlemek için tekrar giriş yap' : 'Kaldığın yerler ve notlar bu hesapla eşitleniyor'}</small></span></div>
+    ${PR.account ? `<div class="pacct">${ic('check')}<span><b>${esc(PR.account.email)}</b><small id="psync">${syncText()}</small></span></div>
       <div class="row">${PR.needsLogin ? `<button class="btn" data-act="pgoogle">${GLOGO}Google ile giriş yap</button>` : ''}<button class="btn ghost" data-act="pout">Bu cihazda çıkış yap</button></div>`
     : `<p class="note" style="margin:0 0 8px">Google hesabınla giriş yap. Telefonunda ve tabletinde aynı hesapla girersen kaldığın yerler ve notlar ikisinde de aynı olur.</p>
       <button class="btn gbtn" data-act="pgoogle" style="width:100%">${GLOGO}Google ile giriş yap</button>`}` : ''}`);
   $('#pnName')?.addEventListener('keydown', e => { if (e.key === 'Enter') newProfile(); });
 }
 const GLOGO = '<svg class="i g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10l3.7-2.9Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4Z"/></svg>';
+function syncText() {
+  if (PR.needsLogin) return 'Eşitlemek için tekrar giriş yap';
+  const e = PR.syncError;
+  if (e) return '<span class="perr">' + ({ nodb: 'Eşitlenemedi: Firebase\'de Firestore veritabanı yok', rules: 'Eşitlenemedi: Firestore kuralları izin vermiyor', token: 'Eşitlenemedi: Google oturumu alınamadı, tekrar giriş yap', net: 'Eşitlenemedi: internet yok' }[e] || 'Eşitlenemedi (' + esc(e) + ')') + '</span>';
+  return PR.synced ? 'Son eşitleme ' + new Date(PR.synced).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Eşitleniyor…';
+}
 function newProfile() {
   const n = $('#pnName')?.value.trim(); if (!n) { $('#pnName')?.focus(); return; }
   PR.create(n); closeSheet(); toast(`${n} profili açıldı`);
@@ -1237,7 +1282,13 @@ function delProfile(id) {
   PR.remove(id); openProfiles(); toast(`${p.name} silindi`);
 }
 PR.on(why => {
-  notes = PR.notes(); lastPage = PR.get('lastPage', 1); S.name = PR.get('name', ''); saveS();
+  if (why === 'status') { const el = $('#psync'); if (el) el.innerHTML = syncText(); return; }
+  notes = PR.notes(); lastPage = PR.get('lastPage', 1); S.name = PR.get('name', '');
+  const ch = loadPrefs(); saveS();
+  if (ch.includes('theme')) applyTheme();
+  if (ch.includes('rtheme')) applyReaderTheme();
+  if (ch.includes('reciter')) urlCache.clear();
+  if (ch.includes('meal')) $('#rMeal')?.setAttribute('aria-pressed', S.meal);
   if (!pages[lastPage]) lastPage = pages.findIndex(Boolean);
   pagCache.clear(); pushWidgets?.();
   if (readerOpen) { if (why === 'switch') closeReader(); else { showPage(curPage, true); return; } }
