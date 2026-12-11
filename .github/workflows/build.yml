@@ -30,6 +30,7 @@ jobs:
       - name: Kuran verisi ve fontlar
         run: |
           node tools/fetch-quran.mjs
+          node tools/fetch-hadith.mjs || echo "hadis verisi alınamadı"
           mkdir -p www/fonts
           [ -s www/fonts/AmiriQuran.ttf ] || curl -fsSL -o www/fonts/AmiriQuran.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/AmiriQuran-Regular.ttf
           [ -s www/fonts/Amiri.ttf ] || curl -fsSL -o www/fonts/Amiri.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf

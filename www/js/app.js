@@ -125,14 +125,17 @@ const view = $('#view');
 
 function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
-  view.innerHTML = ({ home: vHome, daily: vDaily, quran: vQuran, prayer: vPrayer, settings: vSettings })[tab]();
+  view.innerHTML = ({ home: vHome, daily: vDaily, hadis: vHadis, quran: vQuran, prayer: vPrayer, settings: vSettings })[tab]();
   if (tab === 'settings') bindSettings();
+  if (tab === 'hadis') bindHadis();
   if (tab === 'quran') { const s = $('#q'); s && s.addEventListener('input', () => filterList(s.value)); }
 }
 
 function vHome() {
   const ev = upcomingDays(), first = ev[0], np = nextPrayer(), h = hijri(today0());
   const vi = ay(dailyIndex());
+  const dn = Math.floor((today0().getTime() - new Date(2026, 0, 1).getTime()) / DAY), hn = ((dn * 7) % HADIS.length + HADIS.length) % HADIS.length;
+  const dh = { ...HADIS[hn], n: hn };
   const name = S.name ? ' ' + esc(S.name) : '';
   const friday = new Date().getDay() === 5 ? '<div class="count">Hayırlı cumalar</div>' : '';
   return `
@@ -159,7 +162,15 @@ function vHome() {
         <p class="ar">${esc(vi.ar)}</p>
         <p class="tr">${esc(vi.tr)}</p>
         <div class="ref">${esc(sname(vi.s))} Suresi, ${vi.a}. ayet</div>
-        <div class="actions"><button class="btn ghost" data-go="daily">Aç</button><button class="btn" data-play="${vi.i}" data-one="1">${ic('play')}Dinle</button></div>
+        <div class="actions"><button class="btn ghost" data-open="${vi.i}">${ic('book')}Aç</button><button class="btn" data-play="${vi.i}" data-one="1">${ic('play')}Dinle</button></div>
+      </div>
+    </div>
+    <div class="wide">
+      <div class="verse sm hadis-day">
+        <div class="pill" style="display:table;margin:0 auto 10px">Günün Hadisi</div>
+        <p class="tr">${esc(dh.t)}</p>
+        <div class="ref">${esc(dh.k)}</div>
+        <div class="actions"><button class="btn ghost" data-tab="hadis">${ic('scroll')}Hadisler</button><button class="btn ghost" data-hcopy="sel:${dh.n}">${ic('copy')}Kopyala</button></div>
       </div>
     </div>
   </div>${Q.sample ? '<p class="sample">Önizleme: tam Kuran verisi henüz yüklenmedi, şu an örnek sayfa gösteriliyor.</p>' : ''}`;
@@ -187,6 +198,65 @@ function vDaily() {
     <button class="btn ghost" data-daily="1" ${dailyOffset >= 0 && randomDaily == null ? 'disabled style="opacity:.4"' : ''}>Sonraki gün${ic('right')}</button>
   </div>
   ${notes[v.ref] ? `<div class="card" style="margin-top:16px"><h2>${ic('edit')}Notun</h2><p style="margin:0;white-space:pre-wrap">${esc(notes[v.ref])}</p></div>` : ''}`;
+}
+
+// ================== HADİSLER ==================
+let hIdx, hBook = null, hData = {}, hQ = '', hLimit = 30;
+function loadHadisIndex() {
+  if (hIdx !== undefined) return;
+  hIdx = null;
+  fetch('data/hadis/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(j => { hIdx = Array.isArray(j) ? j : []; if (tab === 'hadis' && !hBook) render(); });
+}
+const hNorm = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const hCard = (tr, ref, copy, ar) => `<article class="hd">${ar ? `<p class="ar">${esc(ar)}</p>` : ''}<p class="tr">${esc(tr)}</p><div class="hf"><span>${esc(ref)}</span><button data-hcopy="${copy}" aria-label="Kopyala">${ic('copy')}</button></div></article>`;
+function vHadis() {
+  loadHadisIndex();
+  if (hBook) return vHadisBook();
+  const books = hIdx == null ? '<p class="empty">Kitaplar yükleniyor…</p>' : hIdx.length ? `<ul class="list">${hIdx.map(b => `<li><button data-hbook="${b.id}"><span class="num"><span>${esc(b.kisa[0])}</span></span><span class="t"><b>${esc(b.ad)}</b><small>${b.n.toLocaleString('tr-TR')} hadis</small></span></button></li>`).join('')}</ul>` : '';
+  return `
+  <header class="page-title"><h1>Hadisler</h1><p>Seçme hadisler${hIdx?.length ? ' ve hadis kitapları' : ''}</p></header>
+  ${books ? `<h2 class="sec">Hadis kitapları</h2>${books}` : ''}
+  <h2 class="sec">Seçme hadisler</h2>
+  <input class="search" id="hq" type="search" placeholder="Seçme hadislerde ara" autocomplete="off">
+  <div class="hlist" id="hres">${HADIS.map((h, n) => hCard(h.t, h.k, 'sel:' + n)).join('')}</div>`;
+}
+function vHadisBook() {
+  const b = (hIdx || []).find(x => x.id === hBook) || { ad: '', kisa: '' };
+  return `
+  <header class="page-title hbook"><button class="hback" data-hback="1" aria-label="Geri">${ic('left')}</button><div><h1>${esc(b.ad)}</h1><p>${b.n ? b.n.toLocaleString('tr-TR') + ' hadis' : ''}</p></div></header>
+  <input class="search" id="hq" type="search" placeholder="Bu kitapta ara (kelime ya da hadis no)" autocomplete="off" value="${esc(hQ)}">
+  <div class="hlist" id="hres">${hData[hBook] ? hBookList() : '<p class="empty">Yükleniyor…</p>'}</div>`;
+}
+function hBookList() {
+  const d = hData[hBook]; if (!d) return '';
+  const q = hNorm(hQ.trim());
+  let rows = d.rows.map((r, i) => i);
+  if (q) rows = /^\d+$/.test(q) ? rows.filter(i => String(d.rows[i][0]) === q) : rows.filter(i => (d.norm[i] ??= hNorm(d.rows[i][2])).includes(q));
+  const shown = rows.slice(0, hLimit);
+  if (!rows.length) return '<p class="empty">Sonuç yok</p>';
+  return shown.map(i => { const r = d.rows[i]; return hCard(r[2], `${d.kisa}, ${r[0]}`, `${hBook}:${i}`, r[3]); }).join('') +
+    (rows.length > hLimit ? `<button class="btn ghost more-btn" data-hmore="1">Daha fazla göster (${(rows.length - hLimit).toLocaleString('tr-TR')} kaldı)</button>` : '');
+}
+function openHadisBook(id) {
+  hBook = id; hQ = ''; hLimit = 30; render(); scrollTo(0, 0); pushNav('hbook');
+  if (!hData[id]) fetch(`data/hadis/${id}.json`).then(r => r.json()).then(j => { j.norm = []; hData[id] = j; if (hBook === id) { const el = $('#hres'); if (el) el.innerHTML = hBookList(); } })
+    .catch(() => { const el = $('#hres'); if (el) el.innerHTML = '<p class="empty">Kitap açılamadı</p>'; });
+}
+function closeHadisBook(fromPop) { if (!hBook) return; hBook = null; if (!fromPop) popNav('hbook'); if (tab === 'hadis') { render(); scrollTo(0, 0); } }
+function bindHadis() {
+  const s = $('#hq'); if (!s) return;
+  let t = 0;
+  s.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => {
+    hQ = s.value; hLimit = 30;
+    if (hBook) { $('#hres').innerHTML = hBookList(); return; }
+    const q = hNorm(hQ.trim());
+    $('#hres').innerHTML = HADIS.map((h, n) => (!q || hNorm(h.t + ' ' + h.k).includes(q)) ? hCard(h.t, h.k, 'sel:' + n) : '').join('') || '<p class="empty">Sonuç yok</p>';
+  }, hBook ? 250 : 80); });
+}
+function hadisText(key) {
+  const [id, n] = key.split(':');
+  if (id === 'sel') { const h = HADIS[+n]; return `${h.t}\n(${h.k})`; }
+  const d = hData[id], r = d && d.rows[+n]; return r ? `${r[2]}\n(${d.kisa}, ${r[0]})` : '';
 }
 
 function vQuran() {
@@ -393,7 +463,7 @@ let ignorePop = 0;
 addEventListener('popstate', () => {
   if (ignorePop) { ignorePop--; return; }
   const k = navStack.pop();
-  if (k === 'sheet') closeSheet(true); else if (k === 'reader') closeReader(true); else if (k === 'live') closeLive(true);
+  if (k === 'hbook') closeHadisBook(true); else if (k === 'sheet') closeSheet(true); else if (k === 'reader') closeReader(true); else if (k === 'live') closeLive(true);
 });
 // Geri: açık pencere varsa onu kapat, yoksa önceki sekmeye, o da yoksa ana sayfaya dön
 const tabHist = [];
@@ -810,7 +880,7 @@ $('#rPlay').addEventListener('click', () => { const s = win[curS], i = s && s.id
 document.addEventListener('click', async e => {
   const b = e.target.closest('button,[data-go]'); if (!b) return;
   const d = b.dataset;
-  if (d.tab) { goTab(d.tab); randomDaily = null; dailyOffset = 0; render(); scrollTo(0, 0); }
+  if (d.tab) { if (hBook) closeHadisBook(); goTab(d.tab); randomDaily = null; dailyOffset = 0; render(); scrollTo(0, 0); }
   else if (d.go) { goTab(d.go); render(); scrollTo(0, 0); }
   else if (d.surah) { const i = byRef.get(d.surah + ':1'); openReader(Q.ayahs[i][2], i); }
   else if (d.page) openReader(+d.page);
@@ -818,6 +888,10 @@ document.addEventListener('click', async e => {
   else if (d.mode) { listMode = d.mode; render(); }
   else if (d.play) { closeSheet(); play(+d.play, !!d.one); openLive(); }
   else if (d.sample) { e.preventDefault(); const prev = S.reciter; S.reciter = d.sample; urlCache.clear(); await play(byRef.get('1:1'), true); S.reciter = prev; }
+  else if (d.hbook) openHadisBook(d.hbook);
+  else if (d.hback) closeHadisBook();
+  else if (d.hmore) { hLimit += 30; $('#hres').innerHTML = hBookList(); }
+  else if (d.hcopy) { try { await navigator.clipboard.writeText(hadisText(d.hcopy)); toast('Kopyalandı'); } catch { toast('Kopyalanamadı'); } }
   else if (d.copy) { const v = ay(+d.copy); try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n(${sname(v.s)} ${v.a})`); toast('Kopyalandı'); } catch { toast('Kopyalanamadı'); } }
   else if (d.note) openAyah(+d.note);
   else if (d.daily) { if (d.daily === 'rand') randomDaily = Math.floor(Math.random() * Q.ayahs.length); else { randomDaily = null; dailyOffset = Math.min(0, dailyOffset + +d.daily); } render(); }
