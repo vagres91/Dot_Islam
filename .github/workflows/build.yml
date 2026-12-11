@@ -98,9 +98,18 @@ jobs:
           node tools/patch-android.mjs
           npx cap sync android
 
+      - name: Gradle önbelleği (Maven sunucusu bazen 429 veriyor)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-v1-${{ hashFiles('package.json') }}
+          restore-keys: gradle-v1-
+
       - name: APK derle
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon || { echo "tekrar deneniyor"; sleep 45; ./gradlew assembleDebug --no-daemon; }
 
       - name: APK'yı hazırla
         run: |

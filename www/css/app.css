@@ -396,3 +396,6 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .mp{contain:strict}
 .mp.measure{contain:none}
 .pf-copy{contain:strict}
+/* Basit kaydırma modu (Ayarlar > Sayfa çevirme) */
+#pfRoot.sf-root{position:relative;overflow:hidden;touch-action:pan-y}
+#pfRoot.sf-root .mp{position:absolute;inset:0;will-change:transform}

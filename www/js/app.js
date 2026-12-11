@@ -317,7 +317,7 @@ function vPrayer() {
   const t = timesFor(0), now = Date.now(), np = nextPrayer();
   const rows = [];
   for (let k = 0; k < 7; k++) rows.push([k, timesFor(k)]);
-  const tzNote = S.loc.tz && S.loc.tz !== Intl.DateTimeFormat().resolvedOptions().timeZone ? ` · saatler ${esc(S.loc.name)} yerel saatiyle` : '';
+  const tzNote = S.loc.tz && S.loc.tz !== Intl.DateTimeFormat().resolvedOptions().timeZone;
   return `
   <header class="page-title"><h1>Namaz Vakitleri</h1><p>${esc(trDate(new Date(), { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }))}</p></header>
   <div class="card"><div class="loc">${ic('pin')}<b>${esc(S.loc.name)}</b><button class="btn ghost" data-act="city">Değiştir</button></div></div>
@@ -329,7 +329,7 @@ function vPrayer() {
     <h2>${ic('cal')}Haftalık</h2>
     <div class="scroll"><table class="week"><thead><tr><th>Gün</th>${KEYS.map(k => `<th>${P.adlar[k].slice(0, k === 'ikindi' ? 3 : 4)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(([k, r]) => `<tr class="${k ? '' : 'today'}"><td>${esc(new Date(Date.now() + k * DAY).toLocaleDateString('tr-TR', { day: 'numeric', weekday: 'short' }))}</td>${KEYS.map(x => `<td>${fmtT(r[x])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="note">Vakitler telefonda Diyanet yöntemiyle hesaplanır, internet gerekmez. Resmî takvimle 1-2 dakika fark olabilir${tzNote}.</p>
+    ${tzNote ? `<p class="note">Saatler ${esc(S.loc.name)} yerel saatiyle</p>` : ''}
   </div>`;
 }
 
@@ -340,26 +340,29 @@ function vSettings() {
   <div class="field"><span class="lab">Tema</span><div class="radios">${[['system', 'Sistem'], ['light', 'Aydınlık'], ['dark', 'Koyu']].map(([k, t]) => `<label><input type="radio" name="th" value="${k}" ${S.theme === k ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
   <div class="field"><span class="lab">Hafız</span><div class="opts">${M.hafizlar.map(h => `<label class="opt"><input type="radio" name="rc" value="${h.id}" ${S.reciter === h.id ? 'checked' : ''}><span>${esc(h.ad)}<small>${esc(h.not)}</small></span><button class="play" data-sample="${h.id}" aria-label="${esc(h.ad)} örnek dinle">${ic('play')}</button></label>`).join('')}</div></div>
   <div class="field"><span class="lab">İnternetsiz dinleme</span><button class="btn ghost" data-act="dlsheet" style="width:100%">${ic('dl')}Hafız seslerini indir</button></div>
+  <div class="field"><span class="lab">Sayfa çevirme</span><div class="opts">${[['kitap', 'Kitap gibi', ''], ['basit', 'Basit kaydırma', 'Daha hızlı']].map(([k, t, n]) => `<label class="opt"><input type="radio" name="fx" value="${k}" ${(S.flipFx || 'kitap') === k ? 'checked' : ''}><span>${t}${n ? `<small>${n}</small>` : ''}</span></label>`).join('')}</div></div>
   <div class="field"><label class="opt"><input type="checkbox" id="meal" ${S.meal ? 'checked' : ''}><span>Okurken Türkçe meali göster</span></label></div>
   <div class="field"><label for="ars">Arapça yazı boyutu: <span id="arsv">${S.arSize}</span></label><input id="ars" type="range" min="20" max="44" value="${S.arSize}"></div>
   <div class="field"><label for="trs">Meal yazı boyutu: <span id="trsv">${S.trSize}</span></label><input id="trs" type="range" min="14" max="26" value="${S.trSize}"></div>
   <div class="field"><span class="lab">Namaz vakti bildirimleri</span>
-    <label class="opt"><input type="checkbox" id="nOn" ${S.notif.on ? 'checked' : ''}><span>Vakit girince bildirim gönder<small>İnternet gerekmez, 14 gün ileriye kurulur</small></span></label>
+    <label class="opt"><input type="checkbox" id="nOn" ${S.notif.on ? 'checked' : ''}><span>Vakit girince bildirim gönder</span></label>
     <div class="radios" style="margin-top:8px">${KEYS.map(k => `<label style="flex:1 1 30%"><input type="checkbox" data-nk="${k}" ${S.notif.keys[k] ? 'checked' : ''}>${P.adlar[k]}</label>`).join('')}</div>
     <span class="lab" style="margin-top:14px">Bildirim sesi</span>
-    <div class="opts">${[{ id: 'default', ad: 'Varsayılan bildirim sesi' }, ...EZANLAR].map(e => `<label class="opt"><input type="radio" name="nSnd" value="${e.id}" ${S.notif.sound === e.id ? 'checked' : ''}><span>${esc(e.ad)}${e.artist || e.license ? `<small>${esc([e.artist, e.license].filter(Boolean).join(' · '))}</small>` : ''}</span>${e.id !== 'default' ? `<button class="play" data-ezprev="${e.id}" aria-label="Dinle">${ic('play')}</button>` : ''}</label>`).join('')}</div>
-    <label class="opt" style="margin-top:12px"><input type="checkbox" id="kOn" ${S.notif.kacir.on ? 'checked' : ''}><span>Vakit çıkmadan önce hatırlat<small>Örnek: "Öğle vaktinin çıkmasına ${S.notif.kacir.dk} dk kaldı"</small></span></label>
+    <div class="opts">${[{ id: 'default', ad: 'Varsayılan bildirim sesi' }, ...EZANLAR].map(e => `<label class="opt"><input type="radio" name="nSnd" value="${e.id}" ${S.notif.sound === e.id ? 'checked' : ''}><span>${esc(e.ad)}${e.artist ? `<small>${esc(e.artist)}</small>` : ''}</span>${e.id !== 'default' ? `<button class="play" data-ezprev="${e.id}" aria-label="Dinle">${ic('play')}</button>` : ''}</label>`).join('')}</div>
+    <label class="opt" style="margin-top:12px"><input type="checkbox" id="kOn" ${S.notif.kacir.on ? 'checked' : ''}><span>Vakit çıkmadan önce hatırlat</span></label>
     <div class="radios" style="margin-top:8px">${[15, 30, 45, 60].map(m => `<label><input type="radio" name="kDk" value="${m}" ${S.notif.kacir.dk === m ? 'checked' : ''}>${m} dk</label>`).join('')}</div>
-    <label class="opt" style="margin-top:12px"><input type="checkbox" id="lockOn" ${S.lock ? 'checked' : ''}><span>Kilit ekranında sıradaki vakit<small>Geri sayımlı sabit bildirim, her telefonda kilit ekranında görünür</small></span></label>
+    <label class="opt" style="margin-top:12px"><input type="checkbox" id="lockOn" ${S.lock ? 'checked' : ''}><span>Kilit ekranında sıradaki vakit</span></label>
     <div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="btn ghost" data-act="ntest">Deneme bildirimi</button><button class="btn ghost" data-act="exact" id="exactBtn" hidden>Tam zamanında bildirim izni</button></div>
   </div>
   <div class="field"><span class="lab">Konum</span><div class="card loc" style="padding:10px 14px">${ic('pin')}<b>${esc(S.loc.name)}</b><button class="btn ghost" data-act="city">Değiştir</button></div></div>
-  <p class="note">db İslam <span id="ver"></span> · Kuran metni ve meal: alquran.cloud (Diyanet İşleri meali) · Sesler: islamic.network, quran.com · Ezan kayıtları: Wikimedia Commons (özgür lisanslı) · Hadisler: hadith-api</p>`;
+  <div class="field"><button class="btn ghost" data-act="upd" id="updBtn" style="width:100%">${ic('dl')}Güncellemeleri kontrol et</button></div>
+  <p class="note">db İslam <span id="ver"></span> · Meal: Diyanet İşleri Başkanlığı · Ezan kayıtları: Wikimedia Commons</p>`;
 }
 function bindSettings() {
   fetch('version.json').then(r => r.json()).then(v => { const e = $('#ver'); if (e && v.build) e.textContent = 'v' + (v.name || '1.0.' + v.build); }).catch(() => {});
   $('#nm').addEventListener('input', e => { S.name = e.target.value.trim(); saveS(); });
   view.querySelectorAll('input[name=th]').forEach(r => r.addEventListener('change', () => { S.theme = r.value; saveS(); applyTheme(); }));
+  view.querySelectorAll('input[name=fx]').forEach(r => r.addEventListener('change', () => { S.flipFx = r.value; saveS(); toast(r.value === 'basit' ? 'Sayfalar artık yana kayarak geçecek' : 'Sayfalar kitap gibi çevrilecek'); }));
   view.querySelectorAll('input[name=rc]').forEach(r => r.addEventListener('change', () => { S.reciter = r.value; saveS(); urlCache.clear(); toast('Hafız seçildi'); }));
   $('#nOn').addEventListener('change', e => { S.notif.on = e.target.checked; saveS(); scheduleNotifs(true); });
   view.querySelectorAll('input[name=nSnd]').forEach(r => r.addEventListener('change', () => { S.notif.sound = r.value; saveS(); scheduleNotifs(); }));
@@ -472,7 +475,7 @@ async function exactAlarmState() {
 }
 async function testNotif() {
   const L = LN();
-  if (!L) return toast('Bildirim testi yalnızca telefondaki uygulamada çalışır');
+  if (!L) return toast('Bu özellik telefondaki uygulamada çalışır');
   let perm = await L.checkPermissions();
   if (perm.display !== 'granted') perm = await L.requestPermissions();
   if (perm.display !== 'granted') return toast('Bildirim izni verilmedi');
@@ -698,10 +701,56 @@ function setHeader() {
   $('#rInfo').textContent = f ? `Sayfa ${s.p}${s.n > 1 ? ` (${s.k + 1}/${s.n})` : ''} · ${f.juz}. Cüz` : '';
   curPage = s.p; lastPage = s.p; store.set('lastPage', s.p);
 }
+// Basit kaydırma: kitap efekti yerine sayfa yana kayar (zayıf cihazlar için). StPageFlip ile aynı küçük arayüz.
+class SimpleFlip {
+  constructor(root, o) { this.root = root; this.cur = o.startPage || 0; this.h = {}; this.busy = false; root.classList.add('sf-root'); }
+  on(e, f) { this.h[e] = f; return this; }
+  emit(e, d) { try { this.h[e]?.({ data: d }); } catch (err) { console.error(err); } }
+  loadFromHTML(nodes) {
+    this.pages = [...nodes];
+    this.pages.forEach((p, i) => { p.style.display = i === this.cur ? 'block' : 'none'; });
+    let st = null;
+    this.pd = e => { if (e.button) return; st = { x: e.clientX, y: e.clientY }; };
+    this.pu = e => { if (!st) return; const dx = e.clientX - st.x, dy = e.clientY - st.y; st = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) (dx > 0 ? this.flipNext() : this.flipPrev()); };
+    this.pc = () => { st = null; };
+    this.root.addEventListener('pointerdown', this.pd); this.root.addEventListener('pointerup', this.pu); this.root.addEventListener('pointercancel', this.pc);
+  }
+  go(d) {
+    const n = this.cur + d; if (this.busy || n < 0 || n >= this.pages.length) return;
+    this.busy = true; this.emit('changeState', 'flipping');
+    const a = this.pages[this.cur], b = this.pages[n], w = this.root.clientWidth, sg = d > 0 ? 1 : -1;
+    // Mushaf yönü: sonraki sayfa soldan gelir, mevcut sayfa sağa çıkar
+    b.style.display = 'block'; b.style.transform = `translate3d(${-sg * w}px,0,0)`; b.getBoundingClientRect();
+    a.style.transition = b.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)';
+    a.style.transform = `translate3d(${sg * w}px,0,0)`; b.style.transform = 'translate3d(0,0,0)';
+    setTimeout(() => { a.style.display = 'none'; a.style.transition = b.style.transition = a.style.transform = b.style.transform = '';
+      this.cur = n; this.busy = false; this.emit('flip', n); this.emit('changeState', 'read'); }, 320);
+  }
+  flipNext() { this.go(1); } flipPrev() { this.go(-1); }
+  destroy() { this.root.removeEventListener('pointerdown', this.pd); this.root.removeEventListener('pointerup', this.pu); this.root.removeEventListener('pointercancel', this.pc); }
+  getPageCollection() { return null; }
+}
+// Ayarlar > Güncellemeleri kontrol et
+async function checkUpdates() {
+  const U = window.diUpdate, b = $('#updBtn');
+  if (!U || !window.Capacitor?.isNativePlatform?.()) { toast('Güncelleme kontrolü uygulamada çalışır'); return; }
+  if (b) { b.disabled = true; b.lastChild.textContent = 'Kontrol ediliyor…'; }
+  const done = t => { if (b) { b.disabled = false; b.lastChild.textContent = t || 'Güncellemeleri kontrol et'; } };
+  try {
+    const u = await U.check(9000);
+    if (u === null) { const v = await fetch('version.json').then(r => r.json()).catch(() => ({})); toast(`En güncel sürümdesin${v.name ? ' (v' + v.name + ')' : ''}`); return done(); }
+    if (u === false) { toast('Kontrol edilemedi. İnternet bağlantını kontrol et.'); return done(); }
+    const r = await U.install(u, p => { if (b) b.lastChild.textContent = `Yeni sürüm indiriliyor… %${p}`; });
+    if (r?.status === 'permission') toast('Güncelleme için "bilinmeyen uygulamaları yükle" iznini ver, sonra tekrar dene');
+    done();
+  } catch { toast('Güncelleme indirilemedi, sonra tekrar dene'); done(); }
+}
 // p: mushaf sayfası; opt.k: ekran sayfası sırası, opt.ayah: bu ayetin olduğu ekranı aç
 function buildBook(p, opt = {}) {
   if (pf) { try { pf.destroy(); } catch {} pf = null; }
-  book.innerHTML = '<div id="pfRoot" class="rtl"></div>';
+  const simple = S.flipFx === 'basit';
+  book.innerHTML = `<div id="pfRoot"${simple ? '' : ' class="rtl"'}></div>`;
   const root = $('#pfRoot');
   const W = book.clientWidth, H = book.clientHeight;
   win = [];
@@ -713,7 +762,7 @@ function buildBook(p, opt = {}) {
   root.innerHTML = win.map((s, j) => `<div class="mp" data-s="${j}" data-density="soft"><div class="pg${s.tall ? ' tall' : ''}">${headHTML(s.p)}<div class="pbody">${s.body}</div>${footHTML(s.p, s.k, s.n)}</div></div>`).join('');
   setHeader();
   if (!window.St || !St.PageFlip) { root.querySelectorAll('.mp').forEach(e => e.hidden = +e.dataset.s !== curS); return; }
-  pf = new St.PageFlip(root, {
+  pf = new (simple ? SimpleFlip : St.PageFlip)(root, {
     width: W, height: H, size: 'fixed', minWidth: W, maxWidth: W, minHeight: H, maxHeight: H,
     usePortrait: true, showCover: false, drawShadow: true, maxShadowOpacity: 0.6, flippingTime: 750,
     mobileScrollSupport: false, swipeDistance: 20, disableFlipByClick: true, showPageCorners: true,
@@ -907,10 +956,10 @@ function dlRow(rc, s) {
   return `<li data-s="${s}"><span class="num"><span>${s}</span></span><span class="t"><b>${esc(sname(s))}</b><small>${su.c} ayet</small></span>${right}</li>`;
 }
 function openDlSheet() {
-  if (!FS()) return toast('İndirme yalnızca telefondaki uygulamada çalışır');
+  if (!FS()) return toast('Bu özellik telefondaki uygulamada çalışır');
   const rc = S.reciter, n = Object.keys(dlIdx[rc] || {}).length;
   openSheet(`<h3>İnternetsiz dinleme</h3>
-    <p class="trm" style="font-family:var(--ui);font-size:14px">${esc(hafizAd(rc))} · ${n}/114 sure indirildi. Tüm Kuran yaklaşık 600-900 MB yer kaplar. Hafızı Ayarlar'dan değiştirebilirsin. İndirilen sureye dokunursan silinir.</p>
+    <p class="trm" style="font-family:var(--ui);font-size:14px">${esc(hafizAd(rc))} · ${n}/114 sure indirildi. İndirdiğin sureler internetsiz dinlenir. Silmek için indirilmiş sureye dokun.</p>
     <div class="row"><button class="btn" data-dlall="1">${ic('dl')}Tümünü indir</button>${dlQueue.length || dlBusy ? '<button class="btn ghost" data-dlstop="1">Durdur</button>' : ''}</div>
     <ul class="list dlist" id="dlist">${Q.surahs.map(su => dlRow(rc, su.n)).join('')}</ul>`);
 }
@@ -949,7 +998,7 @@ async function play(i, one, startWord) {
     if (startWord > 1) {
       const sg = curSegs?.find(x => x.w === startWord);
       if (sg) await new Promise(res => { const f = () => { audio.removeEventListener('loadedmetadata', f); try { audio.currentTime = sg.s / 1000; } catch {} res(); }; audio.addEventListener('loadedmetadata', f); setTimeout(f, 4000); });
-      else if (!curSegs) toast('Bu hafız için kelime zamanlaması yok, ayetin başından okunuyor');
+      else if (!curSegs) toast('Ayetin başından okunuyor');
     }
     if (!curSegs) audio.addEventListener('loadedmetadata', function f() { audio.removeEventListener('loadedmetadata', f); if (playIdx === i && !curSegs && isFinite(audio.duration)) curSegs = estSegs(i, audio.duration * 1000); });
     await audio.play();
@@ -1096,6 +1145,7 @@ document.addEventListener('click', async e => {
   else if (d.dlstop) { dlQueue = []; refreshDlSheet(); toast('Kalan indirmeler durduruldu'); }
   else if (d.dldel) deleteDl(S.reciter, +d.dldel);
   else if (d.act === 'dlsheet') openDlSheet();
+  else if (d.act === 'upd') checkUpdates();
   else if (d.hbook) openHadisBook(d.hbook);
   else if (d.hback) closeHadisBook();
   else if (d.hmore) { hLimit += 30; $('#hres').innerHTML = hBookList(); }
@@ -1123,7 +1173,7 @@ function applyReaderTheme() {
   applyTheme();
 }
 function openThemes() {
-  openSheet(`<h3>Okuma teması</h3><p class="trm" style="font-family:var(--ui);font-size:14px">${RTHEMES.length} tema. Dokununca hemen uygulanır.</p>
+  openSheet(`<h3>Okuma teması</h3><p class="trm" style="font-family:var(--ui);font-size:14px">Beğendiğin temaya dokun.</p>
     <div class="thgrid">${RTHEMES.map(t => `<button data-rth="${t.id}" aria-pressed="${t.id === S.rtheme}"><span class="thp" style='background:${t.paper};border-color:${t.acc}'><i style='background-image:${t.vars['--orn-pat']}'></i><b style="color:${t.ink}">بِسْمِ <span style="color:${t.vars['--lafz']}">ٱللَّهِ</span></b><em style='background-image:${t.vars['--rose']}'></em></span>${esc(t.ad)}</button>`).join('')}</div>`);
 }
 applyReaderTheme();

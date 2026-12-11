@@ -25,21 +25,31 @@
     f.onfinish = () => { el.remove(); dispatchEvent(new Event('splashdone')); };
   }
 
-  async function checkUpdate() {
+  // null: güncel; false: kontrol edilemedi; {n,url}: yeni sürüm var
+  async function checkUpdate(ms = 2600) {
     if (!native) return null;
-    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2600);
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), ms);
     try {
       const [mine, rel] = await Promise.all([
         fetch('version.json').then(r => r.json()).catch(() => ({ build: 0 })),
         fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { signal: ctl.signal, headers: { Accept: 'application/vnd.github+json' } }).then(r => r.ok ? r.json() : null)
       ]);
-      if (!rel) return null;
+      if (!rel) return false;
       const n = parseInt(String(rel.tag_name).replace(/\D+/g, ''), 10);
       const apk = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
       if (apk && n > (mine.build || 0)) return { n, url: apk.browser_download_url };
-    } catch {}
+    } catch { return false; }
     return null;
   }
+  // Ayarlar'daki "Güncellemeleri kontrol et" düğmesi için
+  window.diUpdate = {
+    check: ms => checkUpdate(ms),
+    install: async (u, onPct) => {
+      const P = window.Capacitor.Plugins.AppUpdater;
+      const h = await P.addListener('progress', e => { if (e.pct >= 0) onPct?.(e.pct); });
+      try { return await P.install({ url: u.url }); } finally { h && h.remove && h.remove(); }
+    }
+  };
 
   async function runUpdate(u) {
     updating = true;
