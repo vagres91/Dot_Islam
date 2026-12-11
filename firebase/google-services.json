@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "627655524500",
+    "project_id": "dotbaseislam",
+    "storage_bucket": "dotbaseislam.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:627655524500:android:a7122e52221cb265efb481",
+        "android_client_info": {
+          "package_name": "com.dotislam.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "627655524500-1mc9skpo2aobdm751shaljupl79o5lp8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.dotislam.app",
+            "certificate_hash": "41e5002b3d49ce1d3e91d95f751992f48b677294"
+          }
+        },
+        {
+          "client_id": "627655524500-j9dm5e7jebvigtl6p74gcafp7bjmkurr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKEjD2D2lqFBKqNzypY2v5G1mSfNTe00Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "627655524500-j9dm5e7jebvigtl6p74gcafp7bjmkurr.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
