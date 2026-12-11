@@ -1,0 +1,19 @@
+name: İmza anahtarını canlı tut
+
+# GitHub önbelleği 7 gün kullanılmazsa siler. Anahtar kaybolursa
+# güncellemeler kurulamaz; bu iş her 3 günde bir önbelleği okuyup tazeler.
+on:
+  schedule:
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: signing-key-v1
+          fail-on-cache-miss: true
+      - run: keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i fingerprint || true

@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, cpSyn
 const run = process.env.GITHUB_RUN_NUMBER || '1';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const [maj, min, pat] = pkg.version.split('.').map(Number);
-const name = `${maj}.${min}.${pat + Math.max(0, +run - pkg.dotislam.baseRun)}`;
+// her 10 derlemede ara sürüm artar: 1.0.9 → 1.1.0 → … → 1.1.9 → 1.2.0
+const n = pat + Math.max(0, +run - pkg.dotislam.baseRun);
+const name = `${maj}.${min + Math.floor(n / 10)}.${n % 10}`;
 
 const mf = 'android/app/src/main/AndroidManifest.xml';
 let x = readFileSync(mf, 'utf8');
@@ -52,6 +54,23 @@ public class MainActivity extends BridgeActivity {
 const gr = 'android/app/build.gradle';
 let g = readFileSync(gr, 'utf8');
 g = g.replace(/versionCode \d+/, 'versionCode ' + run).replace(/versionName "[^"]*"/, `versionName "${name}"`);
+// Sabit imza: her derleme aynı anahtarla imzalanmazsa Android güncellemeyi kurmaz
+if (!g.includes('signingConfigs.dotislam')) g += `
+android {
+    signingConfigs {
+        dotislam {
+            storeFile file(System.getenv('DI_KEYSTORE') ?: (System.getProperty('user.home') + '/.android/debug.keystore'))
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.dotislam }
+        release { signingConfig signingConfigs.dotislam }
+    }
+}
+`;
 writeFileSync(gr, g);
 writeFileSync('www/version.json', JSON.stringify({ build: +run, name }));
 // Bildirim ikonu (beyaz, transparan)

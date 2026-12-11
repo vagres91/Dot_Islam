@@ -87,6 +87,8 @@ jobs:
             keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Dot Islam,O=Dot Islam,C=TR"
             echo "yeni anahtar üretildi"
           else echo "önbellekteki anahtar kullanılıyor"; fi
+          echo "DI_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -E "Alias|SHA256:"
 
       - name: Capacitor Android projesi
         run: |
@@ -104,6 +106,11 @@ jobs:
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/debug/app-debug.apk out/DotIslam.apk
+          # APK gerçekten sabit anahtarla mı imzalandı? Değilse yayınlama.
+          want=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -m1 "SHA256:" | awk '{print $2}')
+          got=$(keytool -printcert -jarfile out/DotIslam.apk | grep -m1 "SHA256:" | awk '{print $2}')
+          echo "anahtar $want / apk $got"
+          [ "$want" = "$got" ] || { echo "APK imzası sabit anahtarla eşleşmiyor"; exit 1; }
           node -e "console.log(require('./www/version.json').name)" > out/version.txt
           ls -la out
 
