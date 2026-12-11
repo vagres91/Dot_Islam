@@ -269,16 +269,16 @@ input[type=range]{width:100%;accent-color:var(--g)}
 #splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
   background:radial-gradient(90% 60% at 50% 40%,#11924f 0%,#0b6b3a 55%,#08482a 100%);color:#fff}
 .sp-svg{width:min(46vw,190px);height:auto;overflow:visible}
-#spDisc{transform-origin:60px 84px}
-#spRing{transform-origin:60px 84px;transform:rotate(-90deg)}
-#spL{transform-origin:38px 84px}#spR{transform-origin:82px 84px}
-#spM{transform-origin:60px 74px}
+#spDisc{transform-origin:60px 80px}
+#spRing{transform-origin:60px 80px;transform:rotate(-90deg)}
+#spL{transform-origin:36.5px 80px}#spR{transform-origin:83.5px 80px}
+#spM{transform-origin:60px 50px}
 #spL,#spR,#spM{opacity:0}
 .sp-name{font-family:var(--ser);font-size:30px;opacity:0;margin-top:4px}
 .sp-msg{min-height:66px;line-height:1.4;max-width:300px;text-align:center;font-size:15px;opacity:.9;padding:0 16px}
-.spin-ring{stroke-dasharray:22 66;stroke-dashoffset:0;animation:spr 1s linear infinite;transform-origin:60px 84px}
+.spin-ring{stroke-dasharray:36 106;stroke-dashoffset:0;animation:spr 1s linear infinite;transform-origin:60px 80px}
 #spTrack{transition:opacity .3s}
-#spRing.prog{stroke-dasharray:88;transition:stroke-dashoffset .35s ease-out}
+#spRing.prog{stroke-dasharray:142;transition:stroke-dashoffset .35s ease-out}
 @keyframes spr{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
 :root[data-theme=dark] .flapin{background:linear-gradient(90deg,#00000055 0,#0000 14%,#0000 86%,#00000022 100%),var(--tex),#2b2416}
 @media (max-width:360px){.greet{font-size:30px}.count{font-size:17px}.next .big{font-size:32px}.tabs button{font-size:11px}.page-title h1{font-size:28px}.rfoot button{padding:0 4px}.times li{font-size:16px}.times .tm{font-size:19px}}

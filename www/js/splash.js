@@ -10,8 +10,8 @@
   const A = (sel, kf, o) => $s(sel).animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.5,0,.2,1)' }, o, { duration: o.duration * T, delay: (o.delay || 0) * T }));
 
   // 1) beyaz daire noktaya küçülür  2) halka çizilir  3) kaseler açılır  4) minare yükselir
-  A('#spDisc', [{ transform: 'scale(1)' }, { transform: 'scale(.085)' }], { duration: 420, easing: 'cubic-bezier(.7,0,.3,1)' });
-  const ring = A('#spRing', [{ strokeDashoffset: 88, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], { duration: 480, delay: 380 });
+  A('#spDisc', [{ transform: 'scale(1)' }, { transform: 'scale(.107)' }], { duration: 420, easing: 'cubic-bezier(.7,0,.3,1)' });
+  const ring = A('#spRing', [{ strokeDashoffset: 142, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], { duration: 480, delay: 380 });
   A('#spL', [{ transform: 'translateX(22px) scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 820 });
   A('#spR', [{ transform: 'translateX(-22px) scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 820 });
   A('#spM', [{ transform: 'translateY(26px) scaleY(.2)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 1000, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
@@ -60,8 +60,8 @@
     $s('#spTrack').setAttribute('opacity', '.25');
     rg.classList.add('spin-ring');
     const setPct = p => {
-      if (rg.classList.contains('spin-ring')) { rg.classList.remove('spin-ring'); rg.classList.add('prog'); rg.style.strokeDashoffset = 88; rg.getBoundingClientRect(); }
-      rg.style.strokeDashoffset = (88 * (1 - Math.max(0, Math.min(100, p)) / 100)).toFixed(1);
+      if (rg.classList.contains('spin-ring')) { rg.classList.remove('spin-ring'); rg.classList.add('prog'); rg.style.strokeDashoffset = 142; rg.getBoundingClientRect(); }
+      rg.style.strokeDashoffset = (142 * (1 - Math.max(0, Math.min(100, p)) / 100)).toFixed(1);
       if (p >= 100) showParts();
     };
     // İndirirken yalnızca halka ve nokta kalsın: kaseler ve minare içeri çekilir, bitince geri gelir
