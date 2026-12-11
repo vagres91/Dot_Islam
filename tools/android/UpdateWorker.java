@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 public class UpdateWorker extends Worker {
     static final String REPO = "vagres91/Dot_Islam";
     static final int BASE_RUN = 11;
-    public static final int NOTIF_ID = 7001;
+    public static final int NOTIF_ID = 7301;   // 7001 kilit ekranı vakit bildirimi (DotWidgets.LOCK_ID), çakışmasın
     public static final String CHANNEL = "update_v1";
 
     public UpdateWorker(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }

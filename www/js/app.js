@@ -23,6 +23,7 @@ const saveS = () => { store.set('settings', S); for (const k of PREF_KEYS) if (S
 const PR = window.PROF;
 let notes = PR.notes();                 // { "2:255": "metin" }
 let lastPage = PR.get('lastPage', 1);
+let viewStale = false;                  // bir pencere açıkken profil verisi değiştiyse pencere kapanınca sayfayı tazele
 S.name = PR.get('name', S.name || '');
 function loadPrefs() {           // profildeki tercihleri S'ye uygula; değişenleri döndür
   const ch = [];
@@ -240,7 +241,7 @@ function vDaily() {
 }
 
 // ================== HADİSLER ==================
-let hIdx, hBook = null, hData = {}, hQ = '', hLimit = 30;
+let hIdx, hBook = null, hData = {}, hQ = '', hLimit = 30, hStart = 0;   // hStart: listede gösterilen ilk hadis (kaldığın yerden açınca)
 function loadHadisIndex() {
   if (hIdx !== undefined) return;
   hIdx = null;
@@ -288,13 +289,14 @@ function hBookList() {
   const q = hNorm(hQ.trim());
   let rows = d.rows.map((r, i) => i);
   if (q) rows = /^\d+$/.test(q) ? rows.filter(i => String(d.rows[i][0]) === q) : rows.filter(i => (d.norm[i] ??= hNorm(d.rows[i][2])).includes(q));
-  const shown = rows.slice(0, hLimit);
   if (!rows.length) return '<p class="empty">Sonuç yok</p>';
-  return shown.map(i => { const r = d.rows[i]; return hCard(r[2], `${d.kisa}, ${r[0]}`, `${hBook}:${i}`, r[3]); }).join('') +
-    (rows.length > hLimit ? `<button class="btn ghost more-btn" data-hmore="1">Daha fazla göster (${(rows.length - hLimit).toLocaleString('tr-TR')} kaldı)</button>` : '');
+  const st = q ? 0 : Math.min(hStart, rows.length - 1), left = rows.length - (st + hLimit);
+  return (st > 0 ? `<button class="btn ghost more-btn" data-hprev="1">Önceki hadisleri göster</button>` : '') +
+    rows.slice(st, st + hLimit).map(i => { const r = d.rows[i]; return hCard(r[2], `${d.kisa}, ${r[0]}`, `${hBook}:${i}`, r[3]); }).join('') +
+    (left > 0 ? `<button class="btn ghost more-btn" data-hmore="1">Daha fazla göster (${left.toLocaleString('tr-TR')} kaldı)</button>` : '');
 }
 function openHadisBook(id, at) {
-  hBook = id; hQ = ''; hLimit = at != null ? Math.max(30, at + 10) : 30; render(); scrollTo(0, 0); pushNav('hbook');
+  hBook = id; hQ = ''; hLimit = 30; hStart = at > 0 ? at : 0; render(); scrollTo(0, 0); pushNav('hbook');
   const goAt = () => { if (at == null) return; const a = view.querySelector(`[data-hcopy="${id}:${at}"]`)?.closest('.hd'); if (a) scrollTo(0, a.getBoundingClientRect().top + scrollY - ($('.top')?.offsetHeight || 0) - 12); };
   if (hData[id]) requestAnimationFrame(goAt);
   else fetch(`data/hadis/${id}.json`).then(r => r.json()).then(j => { j.norm = []; hData[id] = j; if (hBook === id) { const el = $('#hres'); if (el) { el.innerHTML = hBookList(); requestAnimationFrame(goAt); } } })
@@ -305,7 +307,7 @@ function bindHadis() {
   const s = $('#hq'); if (!s) return;
   let t = 0;
   s.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => {
-    hQ = s.value; hLimit = 30;
+    hQ = s.value; hLimit = 30; if (hQ.trim()) hStart = 0;
     if (hBook) { $('#hres').innerHTML = hBookList(); return; }
     const q = hNorm(hQ.trim());
     $('#hres').innerHTML = HADIS.map((h, n) => (!q || hNorm(h.t + ' ' + h.k).includes(q)) ? hCard(h.t, h.k, 'sel:' + n) : '').join('') || '<p class="empty">Sonuç yok</p>';
@@ -463,7 +465,8 @@ async function scheduleNotifs(ask) {
     let perm = await L.checkPermissions();
     if (perm.display !== 'granted' && ask) perm = await L.requestPermissions();
     const pend = await L.getPending();
-    if (pend.notifications?.length) await L.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+    const mine = (pend.notifications || []).filter(n => n.id < 7000);   // vakit bildirimleri; güncelleme bildirimine (7301) dokunma
+    if (mine.length) await L.cancel({ notifications: mine.map(n => ({ id: n.id })) });
     if (!S.notif.on || perm.display !== 'granted') return;
     const snd = S.notif.sound;
     if (snd !== 'default') { const e = EZANLAR.find(x => x.id === snd) || { ad: 'Ezan' }; await L.createChannel({ id: ezanChannel(snd), name: `Ezan sesiyle vakit (${e.ad})`, description: 'Namaz vakti girince ezan sesi', importance: 5, sound: ezanFile(snd), vibration: true, visibility: 1 }); }
@@ -546,16 +549,21 @@ function openCity() {
 }
 
 // ================== ALT SAYFA ==================
+let sheetOpen = false, sheetHideT = 0;
 function openSheet(html) {
+  clearTimeout(sheetHideT);
   $('#sheet').innerHTML = '<div class="grip"></div>' + html;
   $('#scrim').hidden = false; $('#sheet').hidden = false;
-  requestAnimationFrame(() => { $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); });
-  pushNav('sheet');
+  requestAnimationFrame(() => { if (!sheetOpen) return; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); });
+  if (!sheetOpen) { sheetOpen = true; pushNav('sheet'); }   // zaten açıksa yalnız içeriği değişir
 }
 function closeSheet(fromPop) {
-  if ($('#sheet').hidden) return;
+  if (!sheetOpen) return;
+  sheetOpen = false;
   $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on');
-  setTimeout(() => { $('#scrim').hidden = true; $('#sheet').hidden = true; }, 250);
+  if (viewStale) { viewStale = false; setTimeout(() => { if (!readerOpen) render(); }, 0); }
+  clearTimeout(sheetHideT);
+  sheetHideT = setTimeout(() => { $('#scrim').hidden = true; $('#sheet').hidden = true; }, 250);
   document.querySelectorAll('.ay.sel').forEach(e => e.classList.remove('sel'));
   if (!fromPop) popNav('sheet');
 }
@@ -588,7 +596,7 @@ addEventListener('popstate', () => {
 });
 // Geri: açık pencere varsa onu kapat, yoksa önceki sekmeye, o da yoksa ana sayfaya dön
 const tabHist = [];
-function goTab(t) { if (t !== tab) { tabHist.push(tab); if (tabHist.length > 30) tabHist.shift(); } tab = t; }
+function goTab(t) { if (t !== tab) { tabHist.push(tab); if (tabHist.length > 30) tabHist.shift(); } tab = t; PR.syncSoon(8000); }
 function goBack() {
   if (navStack.length) { history.back(); return true; }
   const t = tabHist.pop() || (tab !== 'home' ? 'home' : null);
@@ -780,7 +788,7 @@ async function checkUpdates() {
   } catch { toast('Güncelleme indirilemedi, sonra tekrar dene'); done(); }
 }
 // Uygulama açıkken de yarım saatte bir (ve uygulamaya dönünce) yeni sürüm var mı bak; varsa bildirim + üstte "Güncelle" şeridi.
-// Uygulama kapalıyken aynı kontrolü Android tarafında UpdateWorker yapar (aynı bildirim no: 7001, çift bildirim olmaz).
+// Uygulama kapalıyken aynı kontrolü Android tarafında UpdateWorker yapar (aynı bildirim no: 7301, çift bildirim olmaz; 7001 kilit ekranı bildirimidir).
 const verName = n => { const k = Math.max(0, n - 11); return `1.${Math.floor(k / 10)}.${k % 10}`; };
 let lastUpdChk = Date.now(), updShown = 0;
 async function bgUpdateCheck() {
@@ -793,7 +801,7 @@ async function bgUpdateCheck() {
   try {
     const L = LN(); if (!L) return;
     await L.createChannel({ id: 'update_v1', name: 'Güncellemeler', description: 'Yeni sürüm çıkınca haber verir', importance: 3 });
-    await L.schedule({ notifications: [{ id: 7001, title: 'Güncelleme var', body: `db İslam ${verName(u.n)} hazır. Dokun, güncelle.`, channelId: 'update_v1', smallIcon: 'ic_stat_name', iconColor: '#0b6b3a', schedule: { at: new Date(Date.now() + 1000) } }] });
+    await L.schedule({ notifications: [{ id: 7301, title: 'Güncelleme var', body: `db İslam ${verName(u.n)} hazır. Dokun, güncelle.`, channelId: 'update_v1', smallIcon: 'ic_stat_name', iconColor: '#0b6b3a', schedule: { at: new Date(Date.now() + 1000) } }] });
   } catch {}
 }
 function showUpdBar(u) {
@@ -802,7 +810,7 @@ function showUpdBar(u) {
   const el = document.createElement('button');
   el.id = 'updBar'; el.className = 'updbar'; el.dataset.act = 'upd';
   el.innerHTML = `${ic('dl')}<span>Yeni sürüm hazır <b>v${verName(u.n)}</b></span><em>Güncelle</em>`;
-  document.body.append(el);
+  document.body.append(el); document.documentElement.classList.add('upd');
 }
 setInterval(() => { if (!document.hidden) bgUpdateCheck(); }, 30 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastUpdChk > 15 * 60 * 1000) bgUpdateCheck(); });
@@ -858,7 +866,7 @@ function openReader(p, focusIdx) {
   pushNav('reader');
 }
 function closeReader(fromPop) {
-  readerOpen = false; $('#reader').hidden = true; applyTheme();
+  readerOpen = false; $('#reader').hidden = true; applyTheme(); PR.flush();
   if (pf) { try { pf.destroy(); } catch {} pf = null; book.innerHTML = ''; }
   if (!fromPop) popNav('reader');
   if (tab === 'quran') render();
@@ -912,12 +920,12 @@ book.addEventListener('pointerup', e => {
 }, true);
 book.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
-  if (!readerOpen || !$('#sheet').hidden) return;
+  if (!readerOpen || sheetOpen) return;
   if (e.key === 'ArrowLeft') flip(1); else if (e.key === 'ArrowRight') flip(-1);
 });
 // ================== SES ==================
 const audio = $('#audio');
-let playIdx = null, playing = false, oneShot = false;
+let playIdx = null, playing = false, oneShot = false, playRc = null;   // playRc: o an okuyan hafız (örnek dinlerken seçili hafızdan farklı olabilir)
 const urlCache = new Map();
 // Kelime kelime takip için quran.com kayıtları (kelime zamanlamalı). Olmazsa alquran.cloud sesine düşer.
 const QC_IDS = { 'ar.alafasy': 7, 'ar.abdulbasitmurattal': 2, 'ar.abdurrahmaansudais': 3, 'ar.husary': 6, 'ar.minshawi': 9 };
@@ -1030,7 +1038,7 @@ let dlT = 0;
 function refreshDlSheet() {
   clearTimeout(dlT);
   dlT = setTimeout(() => {
-    const l = $('#dlist'); if (!l || $('#sheet').hidden) return;
+    const l = $('#dlist'); if (!l || !sheetOpen) return;
     const rc = dlRc;
     l.querySelectorAll('li').forEach(li => { const s = +li.dataset.s, html = dlRow(rc, s); if (li.outerHTML !== html) li.outerHTML = html; });
     const p = $('#sheet .trm'); if (p) p.innerHTML = p.innerHTML.replace(/\d+\/114/, Object.keys(dlIdx[rc] || {}).length + '/114');
@@ -1050,29 +1058,35 @@ function startSim(i, startWord) {
   if (!store.get('hintSim', false)) { store.set('hintSim', true); toast('Önizlemede ses yok, takip sessiz gösteriliyor. Sesi APK\'da duyarsın'); }
 }
 // startWord: o kelimeden başla (1'den sayılır)
-async function play(i, one, startWord) {
+let playTok = 0;   // her yeni çalma (ya da durdurma) bir öncekini geçersiz kılar
+async function play(i, one, startWord, rc) {
+  const tok = ++playTok;
   playIdx = i; oneShot = !!one; playing = true; curSegs = null; sim = null; setWord(0);
+  const myRc = playRc = rc || S.reciter;
   updatePlayer(true); markPlaying(); if (liveOpen) renderLive();
   try {
-    const a = await ayahAudio(i);
-    if (playIdx !== i) return;
+    const a = await ayahAudio(i, myRc);
+    if (tok !== playTok) return;
     curSegs = a.segs;
     audio.src = a.url;
     if (startWord > 1) {
       const sg = curSegs?.find(x => x.w === startWord);
-      if (sg) await new Promise(res => { const f = () => { audio.removeEventListener('loadedmetadata', f); try { audio.currentTime = sg.s / 1000; } catch {} res(); }; audio.addEventListener('loadedmetadata', f); setTimeout(f, 4000); });
+      if (sg) await new Promise(res => { const f = () => { audio.removeEventListener('loadedmetadata', f); if (tok === playTok) try { audio.currentTime = sg.s / 1000; } catch {} res(); }; audio.addEventListener('loadedmetadata', f); setTimeout(f, 4000); });
       else if (!curSegs) toast('Ayetin başından okunuyor');
+      if (tok !== playTok) return;
     }
-    if (!curSegs) audio.addEventListener('loadedmetadata', function f() { audio.removeEventListener('loadedmetadata', f); if (playIdx === i && !curSegs && isFinite(audio.duration)) curSegs = estSegs(i, audio.duration * 1000); });
+    if (!curSegs) audio.addEventListener('loadedmetadata', function f() { audio.removeEventListener('loadedmetadata', f); if (tok === playTok && !curSegs && isFinite(audio.duration)) curSegs = estSegs(i, audio.duration * 1000); });
     await audio.play();
+    if (tok !== playTok) return;
     if (startWord > 1 && curSegs) {   // bazı cihazlarda ilk atlama tutmayabilir: tekrar dene
       const sg = curSegs.find(x => x.w === startWord);
       if (sg && audio.currentTime < sg.s / 1000 - 0.3) { try { audio.currentTime = sg.s / 1000; } catch {} }
     }
     updatePlayer(); trackWords();
-    if (!oneShot && i + 1 < Q.ayahs.length) ayahAudio(i + 1).catch(() => {});
+    if (!oneShot && i + 1 < Q.ayahs.length) ayahAudio(i + 1, myRc).catch(() => {});
   } catch (e) {
-    if (LAB && playIdx === i) { startSim(i, startWord); updatePlayer(); trackWords(); return; }
+    if (tok !== playTok) return;   // bu arada başka ayet başlatıldı ya da durduruldu
+    if (LAB) { startSim(i, startWord); updatePlayer(); trackWords(); return; }
     playing = false; updatePlayer(); markPlaying();
     toast(LAB ? 'Online önizlemede ses çalmıyor, APK\'da çalışır' : navigator.onLine === false ? 'Hafız sesi için internet bağlantısı gerekli' : 'Ses çalınamadı. İnternet bağlantını kontrol et.');
   }
@@ -1111,7 +1125,7 @@ function trackWords() {
   };
   wordRaf = requestAnimationFrame(step);
 }
-function stopAudio() { audio.pause(); sim = null; setWord(0); playing = false; playIdx = null; curSegs = null; updatePlayer(); markPlaying(); if (liveOpen) closeLive(); }
+function stopAudio() { playTok++; audio.pause(); sim = null; setWord(0); playing = false; playIdx = null; playRc = null; curSegs = null; updatePlayer(); markPlaying(); if (liveOpen) closeLive(); }
 function onEnded() {
   if (oneShot || playIdx == null || playIdx + 1 >= Q.ayahs.length) return stopAudio();
   const n = playIdx + 1;
@@ -1126,7 +1140,7 @@ function togglePP() {
     else { sim.at = curMs(); sim.paused = true; }
     updatePlayer(); return;
   }
-  if (audio.paused) audio.play().catch(() => play(playIdx, oneShot)); else audio.pause();
+  if (audio.paused) audio.play().catch(() => play(playIdx, oneShot, 0, playRc)); else audio.pause();
 }
 // ---- Tam ekran okuma ----
 let liveOpen = false;
@@ -1135,7 +1149,7 @@ function renderLive() {
   const i = playIdx, v = ay(i), n = v.ar.length;
   const fs = n < 60 ? 46 : n < 140 ? 38 : n < 300 ? 32 : n < 600 ? 28 : 25;
   $('#lvT').textContent = `${sname(v.s)} Suresi, ${v.a}. ayet`;
-  $('#lvS').textContent = hafizAd(S.reciter);
+  $('#lvS').textContent = hafizAd(playRc || S.reciter);
   $('#lvBody').innerHTML = `<div class="ay" data-i="${i}"><p class="ar" style="font-size:${fs}px">${wordsHTML(v.ar)} <span class="an">${arNum(v.a)}</span></p><p class="tr" style="font-size:${Math.max(17, Math.round(fs * .5))}px">${esc(v.tr)}</p></div>`;
   $('#lvBody').scrollTop = 0;
   $('#lvBody .ay').classList.add('playing');
@@ -1154,10 +1168,11 @@ function closeLive(fromPop) {
 }
 $('#lvDown').addEventListener('click', () => closeLive());
 $('#lvPP').addEventListener('click', togglePP);
-$('#lvPrev').addEventListener('click', () => { if (playIdx != null && playIdx > 0) { const n = playIdx - 1; if (readerOpen && !flipping) goToAyah(n); play(n, oneShot); } });
-$('#lvNext').addEventListener('click', () => { if (playIdx != null && playIdx + 1 < Q.ayahs.length) { const n = playIdx + 1; if (readerOpen && !flipping) goToAyah(n); play(n, oneShot); } });
+const keepRc = () => oneShot ? playRc : undefined;
+$('#lvPrev').addEventListener('click', () => { if (playIdx != null && playIdx > 0) { const n = playIdx - 1; if (readerOpen && !flipping) goToAyah(n); play(n, oneShot, 0, keepRc()); } });
+$('#lvNext').addEventListener('click', () => { if (playIdx != null && playIdx + 1 < Q.ayahs.length) { const n = playIdx + 1; if (readerOpen && !flipping) goToAyah(n); play(n, oneShot, 0, keepRc()); } });
 $('#lvBook').addEventListener('click', () => { const i = playIdx; if (i == null) return; closeLive(); if (readerOpen) goToAyah(i); else openReader(Q.ayahs[i][2], i); });
-$('#lvBody').addEventListener('click', e => { const w = e.target.closest('.w'), a = e.target.closest('.ay'); if (w && a) play(+a.dataset.i, oneShot, +w.dataset.w); });
+$('#lvBody').addEventListener('click', e => { const w = e.target.closest('.w'), a = e.target.closest('.ay'); if (w && a) play(+a.dataset.i, oneShot, +w.dataset.w, keepRc()); });
 audio.addEventListener('pause', () => { if (playIdx != null && !sim) { playing = !audio.paused; updatePlayer(); } });
 audio.addEventListener('play', () => { playing = true; updatePlayer(); trackWords(); });
 function markPlaying() {
@@ -1172,7 +1187,7 @@ function updatePlayer(loading) {
   const v = ay(playIdx);
   if (pl.hidden) { pl.hidden = false; pl.classList.toggle('mini', !!store.get('plMini', false)); }
   $('#plT').textContent = `${sname(v.s)} ${v.a}`;
-  $('#plS').textContent = hafizAd(S.reciter);
+  $('#plS').textContent = hafizAd(playRc || S.reciter);
   const h = loading ? ic('load').replace('class="i"', 'class="i spin"') : ic(playing && !isPaused() ? 'pause' : 'play');
   $('#plPP').innerHTML = h; $('#lvPP').innerHTML = h;
 }
@@ -1201,7 +1216,7 @@ document.addEventListener('click', async e => {
   else if (d.open) { closeSheet(); const i = +d.open; openReader(Q.ayahs[i][2], i); }
   else if (d.mode) { listMode = d.mode; render(); }
   else if (d.play) { closeSheet(); play(+d.play, !!d.one); openLive(); }
-  else if (d.sample) { e.preventDefault(); const prev = S.reciter; S.reciter = d.sample; urlCache.clear(); await play(byRef.get('1:1'), true); S.reciter = prev; }
+  else if (d.sample) { e.preventDefault(); play(byRef.get('1:1'), true, 0, d.sample); }
   else if (d.rth) { S.rtheme = d.rth; saveS(); applyReaderTheme(); document.querySelectorAll('[data-rth]').forEach(x => x.setAttribute('aria-pressed', x.dataset.rth === S.rtheme)); pagCache.clear(); if (readerOpen) showPage(curPage, true); }
   else if (d.dlrc) { e.preventDefault(); openDlSheet(d.dlrc); }
   else if (d.dl) queueDl(dlRc, [+d.dl]);
@@ -1209,17 +1224,22 @@ document.addEventListener('click', async e => {
   else if (d.dlstop) { dlQueue = []; refreshDlSheet(); toast('Kalan indirmeler durduruldu'); }
   else if (d.dldel) deleteDl(dlRc, +d.dldel);
   else if (d.act === 'dlsheet') openDlSheet();
-  else if (d.act === 'upd') { $('#updBar')?.remove(); updShown = 0; checkUpdates(); }
+  else if (d.act === 'upd') { $('#updBar')?.remove(); document.documentElement.classList.remove('upd'); updShown = 0; checkUpdates(); }
   else if (d.hbook) openHadisBook(d.hbook);
   else if (d.hresume) { const h = PR.get('hadis'); if (h) openHadisBook(h.b, h.i); }
   else if (d.act === 'prof') openProfiles();
   else if (d.psw) { PR.switchTo(d.psw); closeSheet(); toast(`${S.name || 'Profil'} profiline geçildi`); }
   else if (d.pdel) delProfile(d.pdel);
   else if (d.act === 'pnew') newProfile();
-  else if (d.act === 'pgoogle') { b.disabled = true; const r = await PR.signIn(); b.disabled = false; if (r === 'ok') { closeSheet(); toast(`Giriş yapıldı, ${S.name || 'profil'} eşitlendi`); } else if (r === 'net') { openProfiles(); toast('Giriş yapıldı ama eşitlenemedi, internetini kontrol et'); } else if (r !== 'cancel') toast('Google ile giriş yapılamadı'); }
-  else if (d.act === 'pout') { await PR.signOut(); openProfiles(); toast('Bu cihazda çıkış yapıldı, profil cihazda kaldı'); }
+  else if (d.act === 'pgoogle') { b.disabled = true; const r = await PR.signIn(); b.disabled = false; viewStale = true; if (r === 'ok') { closeSheet(); toast(`Giriş yapıldı, ${S.name || 'profil'} eşitlendi`); } else if (r === 'net') { openProfiles(); toast(syncErrMsg() || 'Giriş yapıldı ama eşitlenemedi'); } else if (r !== 'cancel') toast('Google ile giriş yapılamadı'); }
+  else if (d.act === 'pout') { await PR.signOut(); viewStale = true; openProfiles(); toast('Bu cihazda çıkış yapıldı, profil cihazda kaldı'); }
   else if (d.hback) closeHadisBook();
   else if (d.hmore) { hLimit += 30; $('#hres').innerHTML = hBookList(); }
+  else if (d.hprev) {   // üste önceki 30 hadisi ekle, okunan hadis yerinde kalsın
+    const a = $('#hres .hd'), y = a ? a.getBoundingClientRect().top : 0, n = Math.min(30, hStart);
+    hStart -= n; hLimit += n; $('#hres').innerHTML = hBookList();
+    const b2 = $('#hres').querySelectorAll('.hd')[n]; if (b2) scrollBy(0, b2.getBoundingClientRect().top - y);
+  }
   else if (d.hcopy) { try { await navigator.clipboard.writeText(hadisText(d.hcopy)); toast('Kopyalandı'); } catch { toast('Kopyalanamadı'); } }
   else if (d.copy) { const v = ay(+d.copy); try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n(${sname(v.s)} ${v.a})`); toast('Kopyalandı'); } catch { toast('Kopyalanamadı'); } }
   else if (d.note) openAyah(+d.note);
@@ -1265,10 +1285,13 @@ function openProfiles() {
   $('#pnName')?.addEventListener('keydown', e => { if (e.key === 'Enter') newProfile(); });
 }
 const GLOGO = '<svg class="i g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10l3.7-2.9Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4Z"/></svg>';
+function syncErrMsg() {
+  const e = PR.syncError; if (!e) return '';
+  return { nodb: 'Eşitlenemedi: Firebase\'de Firestore veritabanı yok', rules: 'Eşitlenemedi: Firestore kuralları izin vermiyor', token: 'Eşitlenemedi: Google oturumu alınamadı, tekrar giriş yap', net: 'Eşitlenemedi: internet yok', conflict: 'Eşitlenemedi, birazdan tekrar denenecek' }[e] || 'Eşitlenemedi (' + e + ')';
+}
 function syncText() {
   if (PR.needsLogin) return 'Eşitlemek için tekrar giriş yap';
-  const e = PR.syncError;
-  if (e) return '<span class="perr">' + ({ nodb: 'Eşitlenemedi: Firebase\'de Firestore veritabanı yok', rules: 'Eşitlenemedi: Firestore kuralları izin vermiyor', token: 'Eşitlenemedi: Google oturumu alınamadı, tekrar giriş yap', net: 'Eşitlenemedi: internet yok' }[e] || 'Eşitlenemedi (' + esc(e) + ')') + '</span>';
+  if (PR.syncError) return '<span class="perr">' + esc(syncErrMsg()) + '</span>';
   return PR.synced ? 'Son eşitleme ' + new Date(PR.synced).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Eşitleniyor…';
 }
 function newProfile() {
@@ -1283,20 +1306,31 @@ function delProfile(id) {
 }
 PR.on(why => {
   if (why === 'status') { const el = $('#psync'); if (el) el.innerHTML = syncText(); return; }
+  const prevNotes = JSON.stringify(notes), before = JSON.stringify([prevNotes, lastPage, S.name]);
   notes = PR.notes(); lastPage = PR.get('lastPage', 1); S.name = PR.get('name', '');
+  if (!pages[lastPage]) lastPage = pages.findIndex(Boolean);
   const ch = loadPrefs(); saveS();
   if (ch.includes('theme')) applyTheme();
   if (ch.includes('rtheme')) applyReaderTheme();
   if (ch.includes('reciter')) urlCache.clear();
   if (ch.includes('meal')) $('#rMeal')?.setAttribute('aria-pressed', S.meal);
-  if (!pages[lastPage]) lastPage = pages.findIndex(Boolean);
-  pagCache.clear(); pushWidgets?.();
-  if (readerOpen) { if (why === 'switch') closeReader(); else { showPage(curPage, true); return; } }
+  const notesCh = prevNotes !== JSON.stringify(notes);
+  const same = !ch.length && before === JSON.stringify([JSON.stringify(notes), lastPage, S.name]);
+  const pageCh = why === 'switch' || notesCh || ch.includes('rtheme') || ch.includes('meal');
+  if (pageCh) pagCache.clear();
+  if (readerOpen) {
+    if (why === 'switch') closeReader();
+    else { if (pageCh) { if (flipping) pendingRebuild = true; else showPage(curPage, true); } return; }    // okurken sayfayı yalnız not/tema değişince yeniden çiz (çevirme sürerken değil)
+  }
   if (why === 'switch' && hBook) { hBook = null; popNav('hbook'); }
-  const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if (why === 'sync' && same && !(tab === 'hadis' && !hBook)) return;   // ekranda değişen bir şey yok (hadis sayfasındaki "Kaldığın yer" ayrıca tazelenir)
   if (why === 'sync' && tab === 'hadis' && hBook) return;
-  if ($('#sheet').hidden && !typing) render();
+  const ae = document.activeElement, typing = ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !/radio|checkbox|range|button/.test(ae.type)));   // yazı yazarken sayfayı yenileme
+  if (sheetOpen) { viewStale = true; return; }
+  if (!typing) render();
 });
+// Açıkken öbür cihazdaki değişiklikleri çek: yarım dakikada bir (okurken değil), sekme değişince ve uygulamaya dönünce hemen.
+setInterval(() => { if (!document.hidden && !readerOpen) PR.syncSoon(20000); }, 30000);
 
 function onboarding() {
   const o = document.createElement('div');
@@ -1320,6 +1354,6 @@ function onboarding() {
   setTimeout(() => scheduleNotifs(true), 3500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleNotifs(); });
   // Selam ve geri sayımlar dakikada bir tazelensin
-  setInterval(() => { if (!readerOpen && (tab === 'home' || tab === 'prayer') && $('#sheet').hidden) render(); }, 60000);
+  setInterval(() => { if (!readerOpen && (tab === 'home' || tab === 'prayer') && !sheetOpen) render(); }, 60000);
 })();
 }

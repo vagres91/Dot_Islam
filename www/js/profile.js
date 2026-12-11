@@ -12,7 +12,8 @@
   const CFG = window.DI_SYNC || {};
   const FA = () => CFG.mockAuth || (window.Capacitor?.isPluginAvailable?.('FirebaseAuthentication') ? window.Capacitor.Plugins.FirebaseAuthentication : null);
   const canSync = !!(CFG.projectId && FA());
-  const now = () => Date.now();
+  let skew = +LS.get('skew', 0) || 0;            // sunucu saati - cihaz saati (ms)
+  const now = () => Date.now() + skew;
   const rid = () => Math.random().toString(36).slice(2, 10) + now().toString(36);
 
   let ids = LS.get('profiles', null), curId = LS.get('profile', null);
@@ -34,74 +35,123 @@
   const save = () => LS.set('prof.' + P.id, P);
   const field = (p, k) => p.data[k] || { v: null, t: 0 };
 
+  // y, x'ten yeni mi? Zamanlar eşitse iki cihaz da aynı sonuca varsın diye değere bakılır (yoksa ikisi de kendi değerinde direnip sürekli yazışır).
+  const newer = (y, x) => {
+    if (!y) return false; if (!x) return true;
+    const ty = +y.t || 0, tx = +x.t || 0;
+    return ty > tx || (ty === tx && String(JSON.stringify(y.v)) > String(JSON.stringify(x.v)));
+  };
   function merge(a, b) {          // a = yerel, b = sunucu; ikisinin birleşimi
     const out = { ...a };
-    for (const k of Object.keys(b)) {
+    for (const k of Object.keys(b || {})) {
       if (k === 'notes') {
         const n = { ...(a.notes || {}) };
-        for (const [r, x] of Object.entries(b.notes || {})) if (!n[r] || (x.t || 0) > (n[r].t || 0)) n[r] = x;
+        for (const [r, x] of Object.entries(b.notes || {})) if (newer(x, n[r])) n[r] = x;
         out.notes = n;
-      } else if (!a[k] || (b[k].t || 0) > (a[k].t || 0)) out[k] = b[k];
+      } else if (newer(b[k], a[k])) out[k] = b[k];
     }
     return out;
   }
 
-  // remote öncelikli birleştirme: bir profil hesaba ilk bağlandığında hesaptaki hâli esas alınır
-  function mergeLink(local, remote) {
+  // Profil hesaba ilk bağlanınca: bağlanmadan önceki yerel değerler yerine hesaptaki hâli esas alınır,
+  // bağlandıktan sonra bu cihazda değişenlerde (at'den yeni) normal kural geçerli: yeni olan kazanır.
+  // at yoksa (eski sürümde bağlanmış profil) her alanda yeni olan kazanır.
+  function mergeLink(local, remote, at) {
     const out = merge(local, remote);
-    for (const k of Object.keys(remote)) if (k !== 'notes' && remote[k] && remote[k].v != null) out[k] = remote[k];
+    if (!at) return out;
+    for (const k of Object.keys(remote)) if (k !== 'notes' && remote[k] && remote[k].v != null && !((+local[k]?.t || 0) > at)) out[k] = remote[k];
     return out;
   }
 
   // ---------- Firestore (REST) ----------
   let curUid = null;
   const docUrl = uid => (CFG.fsBase || 'https://firestore.googleapis.com/v1') + `/projects/${CFG.projectId}/databases/(default)/documents/profiles/${encodeURIComponent(uid)}`;
-  async function token() { const r = await FA().getIdToken(); if (!r?.token) throw new Error('token'); return r.token; }
+  let lastTok = null, lastUt = undefined;         // son kimlik jetonu ve belgenin bilinen son sürümü (çıkarken hızlı gönderim için)
+  async function token() {
+    let r; try { r = await FA().getIdToken(); } catch { throw new Error('token'); }
+    if (!r?.token) throw new Error('token');
+    lastTok = { t: r.token, at: Date.now() }; return r.token;
+  }
+  function learnClock(ut) {
+    const d = Date.parse(ut) - Date.now();
+    if (isFinite(d)) { skew = Math.abs(d) > 3000 ? d : 0; LS.set('skew', skew); }
+  }
   async function pull(uid) {        // → { data, ut } ya da { data: null }
     const r = await fetch(docUrl(uid), { headers: { Authorization: 'Bearer ' + await token() } });
     if (r.status === 404) {
       const e = await r.json().catch(() => ({}));
-      if (/database/i.test(e?.error?.message || '')) throw new Error('nodb');
+      if (/does not exist/i.test(e?.error?.message || '')) throw new Error('nodb');   // eksik belge: 'Document ... not found'; eksik veritabanı: 'The database (default) does not exist ...'
+      lastUt = null;
       return { data: null, ut: null };
     }
-    if (!r.ok) throw new Error(r.status === 403 ? 'rules' : 'pull ' + r.status);
+    if (!r.ok) throw await fsErr(r, 'pull');
     const j = await r.json();
     let data = null; try { data = JSON.parse(j.fields?.data?.stringValue || 'null'); } catch {}
+    lastUt = j.updateTime || undefined;
     return { data, ut: j.updateTime };
   }
   async function push(uid, data, ut) {   // ut: okunduğu andaki sürüm; arada başka cihaz yazdıysa false döner
     const q = ut ? 'currentDocument.updateTime=' + encodeURIComponent(ut) : 'currentDocument.exists=false';
     const r = await fetch(docUrl(uid) + '?' + q, {
       method: 'PATCH', headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify(data) }, name: { stringValue: String(data.name?.v || '') }, updated: { timestampValue: new Date().toISOString() } } })
+      body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify(data) }, name: { stringValue: String(data.name?.v || '') }, updated: { timestampValue: new Date(now()).toISOString() } } })
     });
-    if (r.status === 400 || r.status === 409 || r.status === 412) return false;
-    if (!r.ok) throw new Error(r.status === 403 ? 'rules' : 'push ' + r.status);
-    return true;
+    if (r.ok) { const j = await r.json().catch(() => ({})); if (j.updateTime) { lastUt = j.updateTime; learnClock(j.updateTime); } return true; }
+    const e = await r.json().catch(() => ({})), st = e?.error?.status || '';
+    if (r.status === 409 || r.status === 412 || st === 'FAILED_PRECONDITION' || st === 'ALREADY_EXISTS' || st === 'ABORTED') return false;   // arada başka cihaz yazdı
+    throw errOf(r.status, e, 'push');
   }
+  // Sunucu hatasını kullanıcıya gösterilecek türe çevir
+  function errOf(status, e, what) {
+    const m = String(e?.error?.message || ''), st = String(e?.error?.status || '');
+    if (/does not exist|has not been used|is disabled|SERVICE_DISABLED/i.test(m + ' ' + st)) return new Error('nodb');   // veritabanı kurulmamış
+    if (status === 403) return new Error('rules');
+    if (status === 401) return new Error('token');
+    return new Error(what + ' ' + status + (st ? ' ' + st : ''));
+  }
+  const fsErr = async (r, what) => errOf(r.status, await r.json().catch(() => ({})), what);
   const linked = () => !!(P.acct && curUid && P.acct.uid === curUid);
   let busy = null, again = false, pushT = 0, lastErr = false;
   async function syncNow() {
     if (!canSync || !linked()) return false;
     if (busy) { again = true; return busy; }
+    lastTry = Date.now();
     busy = (async () => {
       try {
         const id = P.id, uid = P.acct.uid;
-        for (let n = 0; n < 4; n++) {
+        let done = false;
+        for (let n = 0; n < 4 && !done; n++) {
           const { data: remote, ut } = await pull(uid);
-          if (P.id !== id) return false;
-          const merged = remote ? (P.firstLink ? mergeLink(P.data, remote) : merge(P.data, remote)) : P.data;
+          if (P.id !== id || !P.acct || P.acct.uid !== uid) return false;
+          const merged = remote ? (P.firstLink ? mergeLink(P.data, remote, P.linkedAt) : merge(P.data, remote)) : P.data;
           if (JSON.stringify(merged) !== JSON.stringify(P.data)) { P.data = merged; save(); emit('sync'); }
-          if (remote && JSON.stringify(merged) === JSON.stringify(remote)) break;
-          if (await push(uid, merged, ut)) break;
+          if (remote && JSON.stringify(merged) === JSON.stringify(remote)) done = true;
+          else done = await push(uid, merged, ut);
         }
-        delete P.firstLink; P.synced = now(); save(); lastErr = false; emit('status'); return true;
+        if (!done) throw new Error('conflict');
+        delete P.firstLink; delete P.linkedAt; P.synced = now(); save(); lastErr = false; emit('status'); return true;
       } catch (e) { lastErr = e instanceof TypeError ? 'net' : (e?.message || 'err'); console.warn('[sync]', e); emit('status'); return false; }
       finally { busy = null; if (again) { again = false; setTimeout(syncNow, 300); } }
     })();
     return busy;
   }
-  const schedule = () => { if (!canSync || !P.acct) return; clearTimeout(pushT); pushT = setTimeout(syncNow, 2500); };
+  const schedule = () => { if (!canSync || !P.acct) return; clearTimeout(pushT); pushT = setTimeout(() => { pushT = 0; syncNow(); }, 2500); };
+  let lastTry = 0;
+  const syncSoon = gap => { if (Date.now() - lastTry > gap) syncNow(); };
+  // Uygulama arka plana geçerken bekleyen değişikliği hemen gönder (JS duraklatılabilir, beklemeden yola çıkmalı).
+  // Arada başka cihaz yazdıysa sürüm koşulu tutmaz, sunucu reddeder; uygulamaya dönünce normal eşitleme birleştirir.
+  function flushNow() {
+    if (!pushT) return; clearTimeout(pushT); pushT = 0;
+    if (!linked() || !lastTok || Date.now() - lastTok.at > 30 * 60e3 || lastUt === undefined || busy) { syncNow(); return; }
+    const q = lastUt ? 'currentDocument.updateTime=' + encodeURIComponent(lastUt) : 'currentDocument.exists=false';
+    try {
+      fetch(docUrl(P.acct.uid) + '?' + q, { method: 'PATCH', keepalive: true, headers: { Authorization: 'Bearer ' + lastTok.t, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify(P.data) }, name: { stringValue: String(P.data.name?.v || '') }, updated: { timestampValue: new Date(now()).toISOString() } } }) })
+        .then(r => { if (!r.ok) throw new Error('flush ' + r.status); return r.json(); })
+        .then(j => { if (j?.updateTime) lastUt = j.updateTime; })
+        .catch(() => syncNow());      // olmadıysa (arada başka cihaz yazdı, veri çok büyük, ağ) normal eşitlemeyle dene
+    } catch { syncNow(); }
+  }
   const blank = name => ({ name: { v: name || '', t: 0 }, lastPage: { v: 1, t: 0 }, hadis: { v: null, t: 0 }, notes: {} });
 
   const API = {
@@ -118,7 +168,7 @@
     notes() { const o = {}; for (const [r, x] of Object.entries(P.data.notes || {})) if (x.v) o[r] = x.v; return o; },
     setNote(ref, text) { (P.data.notes ||= {})[ref] = { v: text || null, t: now() }; save(); schedule(); },
     list() { return ids.map(id => { const p = load(id); return { id, name: field(p, 'name').v || 'İsimsiz', email: p.acct?.email || null, cur: id === P.id }; }); },
-    switchTo(id) { if (!ids.includes(id) || id === P.id) return; save(); P = load(id); curId = id; LS.set('profile', id); emit('switch'); syncNow(); },
+    switchTo(id) { if (!ids.includes(id) || id === P.id) return; flushNow(); save(); P = load(id); curId = id; lastUt = undefined; LS.set('profile', id); emit('switch'); syncNow(); },
     create(name) {
       const p = { id: rid(), data: blank(name) }; p.data.name.t = now();
       LS.set('prof.' + p.id, p); ids.push(p.id); LS.set('profiles', ids); API.switchTo(p.id); return p.id;
@@ -126,7 +176,7 @@
     remove(id) {
       if (ids.length < 2 || !ids.includes(id)) return false;
       ids = ids.filter(x => x !== id); LS.set('profiles', ids); LS.del('prof.' + id);
-      if (id === P.id) { P = load(ids[0]); curId = P.id; LS.set('profile', curId); emit('switch'); }
+      if (id === P.id) { clearTimeout(pushT); pushT = 0; P = load(ids[0]); curId = P.id; lastUt = undefined; LS.set('profile', curId); emit('switch'); syncNow(); }
       return true;
     },
     // Google ile giriş: hesaba bağlı profil bu cihazda varsa ona geçer; yoksa açık profili (ya da yeni bir profili) hesaba bağlar.
@@ -139,19 +189,20 @@
       const acct = { uid: u.uid, email: u.email || '', name: u.displayName || '' };
       const have = ids.find(id => load(id)?.acct?.uid === u.uid);
       if (have) { if (have !== P.id) API.switchTo(have); else { P.acct = acct; save(); } }
-      else if (!P.acct) { P.acct = acct; P.firstLink = true; if (!field(P, 'name').v) P.data.name = { v: acct.name.split(' ')[0], t: 1 }; save(); }
-      else { const p = { id: rid(), acct, firstLink: true, data: blank(acct.name.split(' ')[0]) }; LS.set('prof.' + p.id, p); ids.push(p.id); LS.set('profiles', ids); API.switchTo(p.id); }
+      else if (!P.acct) { P.acct = acct; P.firstLink = true; P.linkedAt = now(); if (!field(P, 'name').v) P.data.name = { v: acct.name.split(' ')[0], t: 1 }; save(); }
+      else { const p = { id: rid(), acct, firstLink: true, linkedAt: now(), data: blank(acct.name.split(' ')[0]) }; LS.set('prof.' + p.id, p); ids.push(p.id); LS.set('profiles', ids); API.switchTo(p.id); }
       const ok = await syncNow(); emit('sync'); return ok ? 'ok' : 'net';
     },
     // Bu cihazda hesaptan çık: profil ve verileri cihazda kalır, eşitleme durur.
-    async signOut() { try { await FA()?.signOut(); } catch {} curUid = null; delete P.acct; delete P.synced; delete P.firstLink; save(); emit('sync'); },
+    async signOut() { flushNow(); try { await FA()?.signOut(); } catch {} curUid = null; lastUt = undefined; delete P.acct; delete P.synced; delete P.firstLink; delete P.linkedAt; save(); emit('sync'); },
     sync: syncNow,
-    flush() { if (pushT) { clearTimeout(pushT); pushT = 0; syncNow(); } }
+    syncSoon,                 // son denemeden bu yana gap ms geçtiyse eşitle
+    flush: flushNow
   };
   window.PROF = API;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) API.flush(); else syncNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow(); else syncSoon(3000); });
+  addEventListener('pagehide', flushNow);
   if (canSync) {
-    setInterval(() => { if (!document.hidden) syncNow(); }, 15000);   // açıkken öbür cihazın değişikliklerini çek
     const setUid = u => { const was = curUid; curUid = u?.uid || null; if (curUid && curUid !== was) syncNow(); };
     try { FA().addListener?.('authStateChange', ch => setUid(ch?.user)); } catch {}
     Promise.resolve().then(() => FA().getCurrentUser()).then(r => setUid(r?.user)).catch(() => {});
