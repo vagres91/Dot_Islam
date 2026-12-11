@@ -393,8 +393,44 @@ let ignorePop = 0;
 addEventListener('popstate', () => {
   if (ignorePop) { ignorePop--; return; }
   const k = navStack.pop();
-  if (k === 'sheet') closeSheet(true); else if (k === 'reader') closeReader(true);
+  if (k === 'sheet') closeSheet(true); else if (k === 'reader') closeReader(true); else if (k === 'live') closeLive(true);
 });
+// Geri: açık pencere varsa onu kapat, yoksa önceki sekmeye, o da yoksa ana sayfaya dön
+const tabHist = [];
+function goTab(t) { if (t !== tab) { tabHist.push(tab); if (tabHist.length > 30) tabHist.shift(); } tab = t; }
+function goBack() {
+  if (navStack.length) { history.back(); return true; }
+  const t = tabHist.pop() || (tab !== 'home' ? 'home' : null);
+  if (!t) return false;
+  tab = t; randomDaily = null; dailyOffset = 0; render(); scrollTo(0, 0); return true;
+}
+// Ekranın en solundan sağa kaydır: geri
+(() => {
+  const EDGE = 24, ind = $('#edgeInd');
+  let g = null;
+  const show = dx => { const k = Math.min(1, dx / 90); ind.style.transform = `translateX(${-56 + k * 74}px)`; ind.style.opacity = k; ind.classList.toggle('go', dx > 80); };
+  const reset = () => { ind.style.transition = 'transform .2s,opacity .2s'; show(0); setTimeout(() => { ind.style.transition = ''; }, 220); };
+  addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    if (e.touches.length !== 1 || t.clientX > EDGE || $('#splash')) { g = null; return; }
+    g = { x: t.clientX, y: t.clientY, dx: 0, on: true };
+    e.stopPropagation();
+  }, { capture: true, passive: true });
+  addEventListener('touchmove', e => {
+    if (!g) return;
+    const t = e.touches[0]; g.dx = t.clientX - g.x; const dy = Math.abs(t.clientY - g.y);
+    if (g.dx < 12 && dy > 24) { g = null; reset(); return; }
+    e.stopPropagation(); if (e.cancelable) e.preventDefault();
+    show(Math.max(0, g.dx));
+  }, { capture: true, passive: false });
+  const end = e => {
+    if (!g) return;
+    const ok = g.dx > 80; g = null; e.stopPropagation(); reset();
+    if (ok) { navigator.vibrate?.(10); goBack(); }
+  };
+  addEventListener('touchend', end, true);
+  addEventListener('touchcancel', end, true);
+})();
 
 // ================== KURAN OKUYUCU ==================
 let readerOpen = false, curPage = 1, flipping = null;
@@ -402,10 +438,21 @@ const book = $('#book');
 
 // Arapça metni kelimelere böl; tek başına duran vakıf işaretleri önceki kelimeye eklenir
 const MARK_ONLY = /^[\u06D6-\u06ED\u08D3-\u08FF\u0600-\u0605\u06DD\u06DE\u06E9]+$/;
-function wordsHTML(ar) {
+function splitWords(ar) {
   const toks = ar.split(/\s+/).filter(Boolean), ws = [];
   for (const t of toks) { if (ws.length && MARK_ONLY.test(t)) ws[ws.length - 1] += ' ' + t; else ws.push(t); }
-  return ws.map((w, k) => `<span class="w" data-w="${k + 1}">${esc(w)}</span>`).join(' ');
+  return ws;
+}
+function wordsHTML(ar) {
+  const ws = splitWords(ar);
+  return ws.map((w, k) => `<span class="w" data-w="${k + 1}">${esc(w)}${k < ws.length - 1 ? ' ' : ''}</span>`).join('');
+}
+// Kelime zamanlaması yoksa: ses süresini harf sayısına göre kelimelere dağıt
+function estSegs(i, durMs) {
+  const ws = splitWords(ay(i).ar), wt = ws.map(w => (w.match(/[\u0621-\u064A\u0671-\u06D3]/g) || []).length + 1);
+  const tot = wt.reduce((a, b) => a + b, 0), a0 = durMs * 0.03, span = durMs * 0.94;
+  let t = a0;
+  return ws.map((w, k) => { const d = span * wt[k] / tot, sg = { w: k + 1, s: t, e: t + d }; t += d; return sg; });
 }
 // Bir mushaf sayfasının içerik blokları (ekrana sığacak şekilde ekran sayfalarına bölünür)
 function pageBlocks(p) {
@@ -615,11 +662,22 @@ async function ayahAudio(i, rc = S.reciter) {
   return res;
 }
 function hafizAd(id) { return (M.hafizlar.find(h => h.id === id) || M.hafizlar[0]).ad; }
-let curSegs = null, curWord = 0, wordRaf = 0;
+let curSegs = null, curWord = 0, wordRaf = 0, curEls = [];
+// Önizlemede (lab) ses çalamıyoruz: takibi sessiz bir saatle gösteriyoruz
+let sim = null;
+const curMs = () => sim ? (sim.paused ? sim.at : performance.now() - sim.t0) : audio.currentTime * 1000;
+const isPaused = () => sim ? sim.paused : audio.paused;
+function startSim(i, startWord) {
+  const ar = ay(i).ar, dur = Math.max(2500, (ar.match(/[\u0621-\u064A\u0671-\u06D3]/g) || []).length * 95);
+  if (!curSegs) curSegs = estSegs(i, dur);
+  const sg = startWord > 1 && curSegs.find(x => x.w === startWord);
+  sim = { dur: Math.max(dur, curSegs[curSegs.length - 1].e + 300), t0: performance.now() - (sg ? sg.s : 0), paused: false, at: 0 };
+  if (!store.get('hintSim', false)) { store.set('hintSim', true); toast('Önizlemede ses yok, takip sessiz gösteriliyor. Sesi APK\'da duyarsın'); }
+}
 // startWord: o kelimeden başla (1'den sayılır)
 async function play(i, one, startWord) {
-  playIdx = i; oneShot = !!one; playing = true; curSegs = null; setWord(0);
-  updatePlayer(true); markPlaying();
+  playIdx = i; oneShot = !!one; playing = true; curSegs = null; sim = null; setWord(0);
+  updatePlayer(true); markPlaying(); if (liveOpen) renderLive();
   try {
     const a = await ayahAudio(i);
     if (playIdx !== i) return;
@@ -630,6 +688,7 @@ async function play(i, one, startWord) {
       if (sg) await new Promise(res => { const f = () => { audio.removeEventListener('loadedmetadata', f); try { audio.currentTime = sg.s / 1000; } catch {} res(); }; audio.addEventListener('loadedmetadata', f); setTimeout(f, 4000); });
       else if (!curSegs) toast('Bu hafız için kelime zamanlaması yok, ayetin başından okunuyor');
     }
+    if (!curSegs) audio.addEventListener('loadedmetadata', function f() { audio.removeEventListener('loadedmetadata', f); if (playIdx === i && !curSegs && isFinite(audio.duration)) curSegs = estSegs(i, audio.duration * 1000); });
     await audio.play();
     if (startWord > 1 && curSegs) {   // bazı cihazlarda ilk atlama tutmayabilir: tekrar dene
       const sg = curSegs.find(x => x.w === startWord);
@@ -638,42 +697,98 @@ async function play(i, one, startWord) {
     updatePlayer(); trackWords();
     if (!oneShot && i + 1 < Q.ayahs.length) ayahAudio(i + 1).catch(() => {});
   } catch (e) {
+    if (LAB && playIdx === i) { startSim(i, startWord); updatePlayer(); trackWords(); return; }
     playing = false; updatePlayer(); markPlaying();
     toast(LAB ? 'Online önizlemede ses çalmıyor, APK\'da çalışır' : navigator.onLine === false ? 'Hafız sesi için internet bağlantısı gerekli' : 'Ses çalınamadı. İnternet bağlantını kontrol et.');
   }
 }
+// Okunan kelimeye kadar çizgi: önceki kelimeler dolu (wd), okunan kelime zamanla dolar (cw, --p)
 function setWord(w) {
   if (w === curWord) return;
-  curWord = w;
-  book.querySelectorAll('.w.cw').forEach(e => e.classList.remove('cw'));
-  if (w && playIdx != null) book.querySelectorAll(`.ay[data-i="${playIdx}"] .w[data-w="${w}"]`).forEach(e => e.classList.add('cw'));
+  curWord = w; curEls = [];
+  document.querySelectorAll('.w.cw,.w.wd').forEach(e => { e.classList.remove('cw', 'wd'); e.style.removeProperty('--p'); });
+  if (!w || playIdx == null) return;
+  document.querySelectorAll(`.ay[data-i="${playIdx}"] .w`).forEach(e => {
+    const k = +e.dataset.w;
+    if (k < w) e.classList.add('wd'); else if (k === w) { e.classList.add('cw'); curEls.push(e); }
+  });
+  if (liveOpen) {
+    const c = $('#lvBody .w.cw'), b = $('#lvBody');
+    if (c) { const r = c.getBoundingClientRect(), br = b.getBoundingClientRect(); if (r.top < br.top + 20 || r.bottom > br.bottom - 20) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
 }
 function trackWords() {
   cancelAnimationFrame(wordRaf);
   const step = () => {
-    if (playIdx == null || audio.paused) return;
+    if (playIdx == null || isPaused()) return;
+    const t = curMs();
+    if (sim && t >= sim.dur) { sim = null; return onEnded(); }
     if (curSegs) {
-      const t = audio.currentTime * 1000;
-      const sg = curSegs.find(x => t >= x.s && t < x.e) || (t >= curSegs[curSegs.length - 1].e ? curSegs[curSegs.length - 1] : null);
-      if (sg) setWord(sg.w);
+      let sg = null;
+      for (const x of curSegs) { if (t >= x.s) sg = x; else break; }
+      if (sg) {
+        setWord(sg.w);
+        const p = Math.max(0, Math.min(1, (t - sg.s) / Math.max(1, sg.e - sg.s))).toFixed(3);
+        for (const e of curEls) e.style.setProperty('--p', p);
+      }
     }
     wordRaf = requestAnimationFrame(step);
   };
   wordRaf = requestAnimationFrame(step);
 }
-function stopAudio() { audio.pause(); setWord(0); playing = false; playIdx = null; curSegs = null; updatePlayer(); markPlaying(); }
-audio.addEventListener('ended', () => {
+function stopAudio() { audio.pause(); sim = null; setWord(0); playing = false; playIdx = null; curSegs = null; updatePlayer(); markPlaying(); if (liveOpen) closeLive(); }
+function onEnded() {
   if (oneShot || playIdx == null || playIdx + 1 >= Q.ayahs.length) return stopAudio();
   const n = playIdx + 1;
   if (readerOpen && !flipping) goToAyah(n);
   play(n);
-});
-audio.addEventListener('pause', () => { if (playIdx != null) { playing = !audio.paused; updatePlayer(); } });
+}
+audio.addEventListener('ended', onEnded);
+function togglePP() {
+  if (playIdx == null) return;
+  if (sim) {
+    if (sim.paused) { sim.t0 = performance.now() - sim.at; sim.paused = false; trackWords(); }
+    else { sim.at = curMs(); sim.paused = true; }
+    updatePlayer(); return;
+  }
+  if (audio.paused) audio.play().catch(() => play(playIdx, oneShot)); else audio.pause();
+}
+// ---- Tam ekran okuma ----
+let liveOpen = false;
+function renderLive() {
+  if (playIdx == null) return;
+  const i = playIdx, v = ay(i), n = v.ar.length;
+  const fs = n < 60 ? 46 : n < 140 ? 38 : n < 300 ? 32 : n < 600 ? 28 : 25;
+  $('#lvT').textContent = `${sname(v.s)} Suresi, ${v.a}. ayet`;
+  $('#lvS').textContent = hafizAd(S.reciter);
+  $('#lvBody').innerHTML = `<div class="ay" data-i="${i}"><p class="ar" style="font-size:${fs}px">${wordsHTML(v.ar)} <span class="an">${arNum(v.a)}</span></p><p class="tr" style="font-size:${Math.max(17, Math.round(fs * .5))}px">${esc(v.tr)}</p></div>`;
+  $('#lvBody').scrollTop = 0;
+  $('#lvBody .ay').classList.add('playing');
+  const w = curWord; curWord = 0; setWord(w);
+}
+function openLive() {
+  if (playIdx == null) return;
+  if (!liveOpen) { liveOpen = true; $('#live').hidden = false; pushNav('live'); }
+  renderLive(); updatePlayer();
+}
+function closeLive(fromPop) {
+  if (!liveOpen) return;
+  liveOpen = false; $('#live').hidden = true; $('#lvBody').innerHTML = ''; curEls = [];
+  if (!fromPop) popNav('live');
+  const w = curWord; curWord = 0; setWord(w);
+}
+$('#lvDown').addEventListener('click', () => closeLive());
+$('#lvPP').addEventListener('click', togglePP);
+$('#lvPrev').addEventListener('click', () => { if (playIdx != null && playIdx > 0) { const n = playIdx - 1; if (readerOpen && !flipping) goToAyah(n); play(n, oneShot); } });
+$('#lvNext').addEventListener('click', () => { if (playIdx != null && playIdx + 1 < Q.ayahs.length) { const n = playIdx + 1; if (readerOpen && !flipping) goToAyah(n); play(n, oneShot); } });
+$('#lvBook').addEventListener('click', () => { const i = playIdx; if (i == null) return; closeLive(); if (readerOpen) goToAyah(i); else openReader(Q.ayahs[i][2], i); });
+$('#lvBody').addEventListener('click', e => { const w = e.target.closest('.w'), a = e.target.closest('.ay'); if (w && a) play(+a.dataset.i, oneShot, +w.dataset.w); });
+audio.addEventListener('pause', () => { if (playIdx != null && !sim) { playing = !audio.paused; updatePlayer(); } });
 audio.addEventListener('play', () => { playing = true; updatePlayer(); trackWords(); });
 function markPlaying() {
   document.querySelectorAll('.ay.playing').forEach(e => e.classList.remove('playing'));
   if (playIdx == null) return;
-  book.querySelectorAll(`.ay[data-i="${playIdx}"]`).forEach(e => e.classList.add('playing'));
+  document.querySelectorAll(`.ay[data-i="${playIdx}"]`).forEach(e => e.classList.add('playing'));
   const w = curWord; curWord = 0; setWord(w);
 }
 function updatePlayer(loading) {
@@ -683,23 +798,25 @@ function updatePlayer(loading) {
   pl.hidden = false;
   $('#plT').textContent = `${sname(v.s)} ${v.a}`;
   $('#plS').textContent = hafizAd(S.reciter);
-  $('#plPP').innerHTML = loading ? ic('load').replace('class="i"', 'class="i spin"') : ic(playing && !audio.paused ? 'pause' : 'play');
+  const h = loading ? ic('load').replace('class="i"', 'class="i spin"') : ic(playing && !isPaused() ? 'pause' : 'play');
+  $('#plPP').innerHTML = h; $('#lvPP').innerHTML = h;
 }
-$('#plPP').addEventListener('click', () => { if (audio.paused) audio.play().catch(() => play(playIdx, oneShot)); else audio.pause(); });
+$('#plPP').addEventListener('click', togglePP);
 $('#plX').addEventListener('click', stopAudio);
-$('#plGo').addEventListener('click', () => { if (playIdx == null) return; const p = Q.ayahs[playIdx][2]; if (readerOpen) goToAyah(playIdx); else openReader(p, playIdx); });
+$('#plGo').addEventListener('click', openLive);
+$('#rPlay').addEventListener('click', () => { const s = win[curS], i = s && s.ids && s.ids[0]; if (i == null) return; play(i); openLive(); });
 
 // ================== GENEL TIKLAMALAR ==================
 document.addEventListener('click', async e => {
   const b = e.target.closest('button,[data-go]'); if (!b) return;
   const d = b.dataset;
-  if (d.tab) { tab = d.tab; randomDaily = null; dailyOffset = 0; render(); scrollTo(0, 0); }
-  else if (d.go) { tab = d.go; render(); scrollTo(0, 0); }
+  if (d.tab) { goTab(d.tab); randomDaily = null; dailyOffset = 0; render(); scrollTo(0, 0); }
+  else if (d.go) { goTab(d.go); render(); scrollTo(0, 0); }
   else if (d.surah) { const i = byRef.get(d.surah + ':1'); openReader(Q.ayahs[i][2], i); }
   else if (d.page) openReader(+d.page);
   else if (d.open) { closeSheet(); const i = +d.open; openReader(Q.ayahs[i][2], i); }
   else if (d.mode) { listMode = d.mode; render(); }
-  else if (d.play) { closeSheet(); play(+d.play, !!d.one); }
+  else if (d.play) { closeSheet(); play(+d.play, !!d.one); openLive(); }
   else if (d.sample) { e.preventDefault(); const prev = S.reciter; S.reciter = d.sample; urlCache.clear(); await play(byRef.get('1:1'), true); S.reciter = prev; }
   else if (d.copy) { const v = ay(+d.copy); try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n(${sname(v.s)} ${v.a})`); toast('Kopyalandı'); } catch { toast('Kopyalanamadı'); } }
   else if (d.note) openAyah(+d.note);
