@@ -5,6 +5,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AR_D = '٠١٢٣٤٥٦٧٨٩';
 const arNum = n => String(n).replace(/\d/g, d => AR_D[d]);
+const LAB = (() => { try { return window.top !== window; } catch { return true; } })();
 const ic = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
 // ---------- kalıcı depolama ----------
@@ -494,7 +495,7 @@ async function play(i, one) {
     if (!oneShot && i + 1 < Q.ayahs.length) audioUrl(i + 1).catch(() => {});
   } catch (e) {
     playing = false; updatePlayer(); markPlaying();
-    toast(navigator.onLine === false ? 'Hafız sesi için internet bağlantısı gerekli' : 'Ses çalınamadı. İnternet bağlantını kontrol et.');
+    toast(LAB ? 'Online önizlemede ses çalmıyor, APK\'da çalışır' : navigator.onLine === false ? 'Hafız sesi için internet bağlantısı gerekli' : 'Ses çalınamadı. İnternet bağlantını kontrol et.');
   }
 }
 function stopAudio() { audio.pause(); playing = false; playIdx = null; updatePlayer(); markPlaying(); }

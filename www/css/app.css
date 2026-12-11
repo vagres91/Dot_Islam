@@ -180,7 +180,7 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .rtitle b{display:block;font-family:var(--ser);font-size:19px}
 .rtitle small{color:var(--pmute);font-size:13px}
 .bookwrap{flex:1;position:relative;overflow:hidden;padding:10px 10px 0}
-.book{position:absolute;inset:10px 10px 0 10px;perspective:2200px;touch-action:pan-y}
+.book{position:absolute;inset:10px 10px 0 10px;perspective:2200px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .page{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:100% 50%;will-change:transform}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:6px 14px 14px 6px;overflow:hidden;
   background:linear-gradient(90deg,#0000 0,#0000 92%,#0000000d 97%,#0000001f 100%),var(--paper);box-shadow:0 2px 10px #0000002a}
