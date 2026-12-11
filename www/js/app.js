@@ -208,7 +208,7 @@ function loadHadisIndex() {
   fetch('data/hadis/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(j => { hIdx = Array.isArray(j) ? j : []; if (tab === 'hadis' && !hBook) render(); });
 }
 const hNorm = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const hCard = (tr, ref, copy, ar) => `<article class="hd">${ar ? `<p class="ar">${esc(ar)}</p>` : ''}<p class="tr">${esc(tr)}</p><div class="hf"><span>${esc(ref)}</span><button data-hcopy="${copy}" aria-label="Kopyala">${ic('copy')}</button></div></article>`;
+const hCard = (tr, ref, copy, ar) => `<article class="hd"><p class="tr">${esc(tr)}</p>${ar ? `<details class="har"><summary>Arapçası</summary><p class="ar">${esc(ar)}</p></details>` : ''}<div class="hf"><span>${esc(ref)}</span><button data-hcopy="${copy}" aria-label="Kopyala">${ic('copy')}</button></div></article>`;
 function vHadis() {
   loadHadisIndex();
   if (hBook) return vHadisBook();

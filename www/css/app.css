@@ -340,3 +340,8 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .hback{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;margin-inline-start:-10px;flex:none}
 .more-btn{width:100%;justify-content:center}
 .hadis-day .tr{font-size:19px}
+.har{margin-top:8px}
+.har summary{cursor:pointer;color:var(--pmute);font-size:14px;font-weight:600;list-style:none;display:inline-block;padding:4px 10px;border:1px solid var(--pline);border-radius:999px}
+.har summary::-webkit-details-marker{display:none}
+.har[open] summary{margin-bottom:6px}
+.hd .har .ar{margin:4px 0 0}
