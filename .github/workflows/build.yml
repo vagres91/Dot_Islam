@@ -33,13 +33,19 @@ jobs:
           mkdir -p www/fonts
           [ -s www/fonts/AmiriQuran.ttf ] || curl -fsSL -o www/fonts/AmiriQuran.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/AmiriQuran-Regular.ttf
           [ -s www/fonts/Amiri.ttf ] || curl -fsSL -o www/fonts/Amiri.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf
+          if [ ! -s www/js/vendor/page-flip.browser.js ]; then
+            mkdir -p www/js/vendor /tmp/pf && (cd /tmp/pf && npm pack page-flip@2.0.7 && tar xzf page-flip-2.0.7.tgz)
+            cp /tmp/pf/package/dist/js/page-flip.browser.js www/js/vendor/
+            cp /tmp/pf/package/LICENSE www/js/vendor/page-flip.LICENSE 2>/dev/null || true
+            ls -R /tmp/pf/package/dist > www/js/vendor/page-flip.files.txt
+          fi
           [ -s www/fonts/Amiri-Bold.ttf ] || curl -fsSL -o www/fonts/Amiri-Bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf
 
       - name: Veriyi repoya kaydet
         run: |
           git config user.name "dot-islam-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add www/data www/fonts
+          git add www/data www/fonts www/js/vendor
           if ! git diff --cached --quiet; then
             git commit -m "Kuran verisi ve fontlar [skip ci]"
             git push
