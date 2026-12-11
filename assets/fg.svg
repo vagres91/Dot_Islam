@@ -1,25 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024" style="color:#f6efd9"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024" style="color:#ffffff"><defs>
     <g id="minaret">
-      <!-- gövde -->
-      <rect x="-5" y="34" width="10" height="64" rx="1.5"/>
-      <!-- şerefe -->
-      <rect x="-7" y="52" width="14" height="4" rx="2"/>
-      <rect x="-6" y="36" width="12" height="3.4" rx="1.7"/>
-      <!-- külah -->
-      <path d="M-5 35 L0 14 L5 35 Z"/>
-      <!-- alem -->
-      <path d="M0 3.2 a4.4 4.4 0 1 0 2.9 7.7 a3.5 3.5 0 1 1 -2.9 -7.7 Z" transform="translate(-1 0)"/>
-      <rect x="-0.7" y="11" width="1.4" height="4"/>
+      <rect x="-4.5" y="40" width="9" height="32" rx="1.5"/>
+      <rect x="-7" y="50" width="14" height="4" rx="2"/>
+      <rect x="-6" y="38" width="12" height="3.4" rx="1.7"/>
+      <path d="M-4.5 39 L0 20 L4.5 39 Z"/>
+      <path d="M0 9.2 a4.4 4.4 0 1 0 2.9 7.7 a3.5 3.5 0 1 1 -2.9 -7.7 Z" transform="translate(-1 0)"/>
+      <rect x="-0.7" y="17" width="1.4" height="4"/>
     </g>
-  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f8a4b"/><stop offset="1" stop-color="#075a30"/></linearGradient></defs><g transform="translate(25.5 25.0) scale(0.55)">
+  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f8a4b"/><stop offset="1" stop-color="#075a30"/></linearGradient></defs><g transform="translate(27.0 23.0) scale(0.55)">
   <g fill="currentColor">
-    <!-- d -->
-    <circle cx="34.5" cy="80" r="14.5" fill="none" stroke="currentColor" stroke-width="10"/>
-    <use href="#minaret" x="52"/>
-    <!-- b -->
-    <use href="#minaret" x="68"/>
-    <circle cx="85.5" cy="80" r="14.5" fill="none" stroke="currentColor" stroke-width="10"/>
+    <mask id="hole" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" fill="#fff"/><circle cx="60" cy="84" r="10" fill="#000"/></mask>
+    <circle cx="38" cy="84" r="22" fill="none" stroke="currentColor" stroke-width="9" mask="url(#hole)"/>
+    <circle cx="82" cy="84" r="22" fill="none" stroke="currentColor" stroke-width="9" mask="url(#hole)"/>
+    <circle cx="60" cy="84" r="14" fill="none" stroke="currentColor" stroke-width="8"/>
+    <circle cx="60" cy="84" r="5"/>
+    <use href="#minaret" x="60"/>
   </g>
-  <circle cx="109" cy="93.5" r="5.5" fill="#d9b44a"/>
 
 </g></svg>

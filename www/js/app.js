@@ -559,7 +559,7 @@ $('#rTheme').addEventListener('click', () => {
 function onboarding() {
   const o = document.createElement('div');
   o.className = 'onb';
-  o.innerHTML = `<form class="box"><svg class="logo" viewBox="0 0 120 120" style="color:#f6efd9"><use href="#logo"/></svg>
+  o.innerHTML = `<form class="box"><svg class="logo" viewBox="0 0 120 120" style="color:#fff"><use href="#logo"/></svg>
     <h1>Dot İslam</h1><p>Hoş geldin. Sana nasıl hitap edelim?</p>
     <input id="onbName" type="text" placeholder="Adın" autocomplete="given-name" required>
     <button class="btn" type="submit">Başla</button></form>`;
