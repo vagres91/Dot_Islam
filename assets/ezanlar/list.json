@@ -1,0 +1,91 @@
+[
+ {
+  "id": "01",
+  "ad": "Aaqib Azeez",
+  "title": "File:The Adhan - Muslim Call to Prayer - Aaqib Azeez.mp3",
+  "artist": "Atcovi",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AThe_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3"
+ },
+ {
+  "id": "02",
+  "ad": "Sabah Fahri (Halep usulü)",
+  "title": "File:Call to prayer by Sabah Fakhry.mp3",
+  "artist": "Sabah Fakhri",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File%3ACall_to_prayer_by_Sabah_Fakhry.mp3",
+  "dur": 158
+ },
+ {
+  "id": "03",
+  "ad": "Mahur makamı (Saeed Hatamzadeh)",
+  "title": "File:AzaanMaahur.ogg",
+  "artist": "Saeed Hatamzadeh-Varmazyar",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AAzaanMaahur.ogg",
+  "dur": 168
+ },
+ {
+  "id": "04",
+  "ad": "Mescid-i Nebevi (Medine)",
+  "title": "File:33937 ejaz215 call-to-prayer-from-the-prophet-s-mo.ogg",
+  "artist": "ejaz215",
+  "license": "CC BY 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3A33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg",
+  "dur": 187
+ },
+ {
+  "id": "05",
+  "ad": "Medine akşam ezanı",
+  "title": "File:Oración Al-Azzan.ogg",
+  "artist": "B9.",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File%3AOraci%C3%B3n_Al-Azzan.ogg",
+  "dur": 30
+ },
+ {
+  "id": "06",
+  "ad": "Hasan II Camii (Kazablanka)",
+  "title": "File:Llamada a oración Mezquita Hassan II.wav",
+  "artist": "Fraguando",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3ALlamada_a_oraci%C3%B3n_Mezquita_Hassan_II.wav",
+  "dur": 176
+ },
+ {
+  "id": "07",
+  "ad": "Ramazan ezanı 1",
+  "title": "File:Athan during Ramadan 2.wav",
+  "artist": "daSupremo",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AAthan_during_Ramadan_2.wav",
+  "dur": 84
+ },
+ {
+  "id": "08",
+  "ad": "Ramazan ezanı 2",
+  "title": "File:Athan in Ramadan.wav",
+  "artist": "daSupremo",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AAthan_in_Ramadan.wav",
+  "dur": 37
+ },
+ {
+  "id": "09",
+  "ad": "Huzurlu ezan",
+  "title": "File:Beautiful adhan.ogg",
+  "artist": "Adam-synagda",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File%3ABeautiful_adhan.ogg",
+  "dur": 154
+ },
+ {
+  "id": "10",
+  "ad": "Klasik ezan",
+  "title": "File:Azan.ogg",
+  "artist": "Andrewler",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File%3AAzan.ogg",
+  "dur": 183
+ }
+]
