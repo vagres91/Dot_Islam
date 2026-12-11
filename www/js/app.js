@@ -25,6 +25,33 @@ function applyTheme() {
   const dark = S.theme === 'dark' || (S.theme === 'system' && mq.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('meta[name=theme-color]').content = readerOpen ? (window.RTHEMES && typeof curRTheme === 'function' ? curRTheme().page : (dark ? '#16120b' : '#efe1bd')) : '#0b6b3a';
+  syncBars();
+}
+// Android durum/gezinme çubuklarını ekranın üst ve alt rengine boya (beyaz şerit kalmasın)
+function cssHex(c) {
+  const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null;
+  const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+  if (a === 0) return null;
+  return '#' + [r, g, b].map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+}
+const isLight = h => { const n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150; };
+let barsT = 0, lastBars = '';
+addEventListener('splashdone', () => syncBars());
+function syncBars() {
+  clearTimeout(barsT);
+  barsT = setTimeout(() => {
+    const W = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Widgets;
+    if (!W?.setBars) return;
+    const bg = el => el && cssHex(getComputedStyle(el).backgroundColor);
+    const body = bg(document.body) || '#f3f6f2';
+    let top, bottom;
+    if (document.getElementById('splash')) top = bottom = '#0b6b3a';
+    else if (liveOpen) top = bottom = bg($('#live')) || body;
+    else if (readerOpen) { top = bg($('.rbar')) || body; bottom = bg($('#reader')) || top; }
+    else { top = body; bottom = bg($('.tabs')) || body; }
+    const k = top + bottom; if (k === lastBars) return; lastBars = k;
+    W.setBars({ top, bottom, lightTop: isLight(top), lightBottom: isLight(bottom) }).catch?.(() => {});
+  }, 30);
 }
 mq.addEventListener?.('change', applyTheme);
 
@@ -533,6 +560,16 @@ function goBack() {
   if (!t) return false;
   tab = t; randomDaily = null; dailyOffset = 0; render(); scrollTo(0, 0); return true;
 }
+// Android geri tuşu / sistem geri hareketi (tablette kenardan kaydırma): uygulamanın kendi geri mantığı.
+// En başa gelince uygulamayı kapatmak yerine arka plana alır.
+(() => {
+  const A = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.App;
+  if (!A) return;
+  A.addListener('backButton', () => {
+    if ($('#splash')) return;
+    if (!goBack()) (A.minimizeApp ? A.minimizeApp() : A.exitApp());
+  });
+})();
 // Ekranın en solundan sağa kaydır: geri
 (() => {
   const EDGE = 24, ind = $('#edgeInd');
@@ -697,12 +734,17 @@ function buildBook(p, opt = {}) {
   });
   markPlaying(); prewarm();
 }
+// Yazı tipi sonradan yüklenirse ölçümler eskidi: yeniden böl
+document.fonts?.addEventListener?.('loadingdone', () => { pagCache.clear(); if (readerOpen && !flipping && pf) showPage(curPage, true); });
 function showPage(p, keep) { const s = keep && win[curS]; buildBook(p, s ? { k: s.k } : {}); }
 function finishAnim() {}
 function openReader(p, focusIdx) {
   readerOpen = true; $('#reader').hidden = false; applyTheme();
   $('#rMeal').setAttribute('aria-pressed', S.meal);
-  requestAnimationFrame(() => { buildBook(p, { ayah: focusIdx }); if (focusIdx != null) scrollToAyah(focusIdx); });
+  // Arapça yazı tipi yüklenmeden ölçersek sayfalar taşar: önce yazı tipini bekle (en fazla 1,5 sn)
+  const go = () => requestAnimationFrame(() => { if (!readerOpen) return; buildBook(p, { ayah: focusIdx }); if (focusIdx != null) scrollToAyah(focusIdx); });
+  const fl = document.fonts?.load ? Promise.all([document.fonts.load(`28px "Amiri Quran"`), document.fonts.load(`16px "Amiri"`)]) : Promise.resolve();
+  Promise.race([fl, new Promise(r => setTimeout(r, 1500))]).catch(() => {}).then(go);
   pushNav('reader');
 }
 function closeReader(fromPop) {
@@ -777,7 +819,7 @@ async function ayahAudio(i, rc = S.reciter, net = false) {
   if (!net) { const off = await offlineAudio(rc, v.s, v.a).catch(() => null); if (off) { urlCache.set(key, off); return off; } }
   if (id) {
     try {
-      const r = await fetch(`https://api.quran.com/api/v4/recitations/${id}/by_ayah/${v.s}:${v.a}`);
+      const r = await fetch(`https://api.quran.com/api/v4/recitations/${id}/by_ayah/${v.s}:${v.a}?fields=segments`);
       if (r.ok) {
         const f = (await r.json()).audio_files?.[0];
         if (f?.url) {
@@ -990,13 +1032,13 @@ function renderLive() {
 function openLive() {
   if (playIdx == null) return;
   if (!liveOpen) { liveOpen = true; $('#live').hidden = false; pushNav('live'); }
-  renderLive(); updatePlayer();
+  renderLive(); updatePlayer(); syncBars();
 }
 function closeLive(fromPop) {
   if (!liveOpen) return;
   liveOpen = false; $('#live').hidden = true; $('#lvBody').innerHTML = ''; curEls = [];
   if (!fromPop) popNav('live');
-  const w = curWord; curWord = 0; setWord(w);
+  const w = curWord; curWord = 0; setWord(w); syncBars();
 }
 $('#lvDown').addEventListener('click', () => closeLive());
 $('#lvPP').addEventListener('click', togglePP);
@@ -1016,7 +1058,7 @@ function updatePlayer(loading) {
   const pl = $('#player');
   if (playIdx == null) { pl.hidden = true; return; }
   const v = ay(playIdx);
-  pl.hidden = false;
+  if (pl.hidden) { pl.hidden = false; pl.classList.toggle('mini', !!store.get('plMini', false)); }
   $('#plT').textContent = `${sname(v.s)} ${v.a}`;
   $('#plS').textContent = hafizAd(S.reciter);
   const h = loading ? ic('load').replace('class="i"', 'class="i spin"') : ic(playing && !isPaused() ? 'pause' : 'play');
@@ -1025,6 +1067,15 @@ function updatePlayer(loading) {
 $('#plPP').addEventListener('click', togglePP);
 $('#plX').addEventListener('click', stopAudio);
 $('#plGo').addEventListener('click', openLive);
+$('#plMin').addEventListener('click', () => {
+  const pl = $('#player'), m = !pl.classList.contains('mini');
+  pl.classList.toggle('mini', m); store.set('plMini', m);
+  pl.classList.remove('pop'); void pl.offsetWidth; pl.classList.add('pop');
+  $('#plMin').setAttribute('aria-label', m ? 'Oynatıcıyı büyüt' : 'Oynatıcıyı küçült');
+});
+// Oynatıcı alt menünün hemen üstünde dursun (tablette menü daha yüksek olabilir)
+const setTabH = () => { const t = document.querySelector('.tabs'); if (t && t.offsetHeight) document.documentElement.style.setProperty('--tabh', t.offsetHeight + 'px'); };
+addEventListener('resize', setTabH); setTimeout(setTabH, 50);
 $('#rPlay').addEventListener('click', () => { const s = win[curS], i = s && s.ids && s.ids[0]; if (i == null) return; play(i); openLive(); });
 
 // ================== GENEL TIKLAMALAR ==================

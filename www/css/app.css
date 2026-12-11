@@ -167,9 +167,13 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .citylist{max-height:50vh;overflow:auto;margin-top:8px}
 .citylist button{display:flex;justify-content:space-between;width:100%;padding:12px 6px;border-bottom:1px solid var(--line);text-align:start;min-height:48px}
 .citylist small{color:var(--mute)}
-.toast{position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translate(-50%,20px);z-index:80;background:#14231a;color:#f6efd9;
-  padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
-.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;top:calc(10px + var(--safe-t));transform:translate(-50%,-14px) scale(.96);z-index:80;
+  background:linear-gradient(135deg,var(--g3),var(--g) 55%,var(--g2));color:#f6efd9;border:1px solid #d9b44a66;
+  padding:11px 18px 11px 14px;border-radius:14px;font-size:15px;line-height:1.35;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .32s cubic-bezier(.2,.9,.3,1.2);width:max-content;max-width:min(92vw,560px);text-align:start;
+  display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px #0006}
+.toast::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px #d9b44a33}
+.toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
 .sample{background:#fff4d6;color:#6b5000;border:1px solid #e8d08a;border-radius:12px;padding:8px 12px;font-size:14px;margin-top:12px}
 
 /* ---------- Kuran okuyucu ---------- */
@@ -230,9 +234,19 @@ input[type=range]{width:100%;accent-color:var(--g)}
 .rfoot .pn{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--pmute);font-size:14px}
 
 /* ---------- ses oynatıcı ---------- */
-.player{position:fixed;left:10px;right:10px;bottom:calc(70px + var(--safe-b));z-index:40;max-width:660px;margin:0 auto;
+.player{position:fixed;left:10px;right:10px;bottom:calc(var(--tabh,61px) + 10px);z-index:40;max-width:660px;margin:0 auto;
   display:flex;align-items:center;gap:10px;background:#0b3d23;color:#f6efd9;border-radius:18px;padding:8px 8px 8px 14px;box-shadow:0 6px 24px #0005}
-.reader:not([hidden])~.player{bottom:calc(66px + var(--safe-b))}
+.reader:not([hidden])~.player{bottom:calc(16px + var(--safe-b))}
+.player{transition:transform .38s cubic-bezier(.2,.9,.3,1.1),opacity .25s,border-radius .38s,padding .38s,max-width .38s,left .38s;transform-origin:100% 50%}
+.player .pmin{background:#ffffff14}
+.player .pmin svg{transition:transform .38s}
+.player.mini{left:auto;max-width:none;width:auto;gap:6px;padding:6px;border-radius:999px;margin:0;right:12px}
+.player.mini .pi,.player.mini #plX{display:none}
+.player.mini .pmin svg{transform:rotate(180deg)}
+.player.mini .pp{animation:ppPulse 2.4s ease-in-out infinite}
+@keyframes ppPulse{0%,100%{box-shadow:0 0 0 0 #d9b44a55}50%{box-shadow:0 0 0 7px #d9b44a00}}
+.player.pop{animation:plPop .38s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes plPop{from{transform:scale(.85);opacity:.4}to{transform:none;opacity:1}}
 .player .pi{flex:1;line-height:1.25}
 .player .pi b{display:block;font-size:15px}
 .player .pi small{opacity:.8;font-size:13px}
@@ -272,14 +286,17 @@ input[type=range]{width:100%;accent-color:var(--g)}
 /* StPageFlip sayfaları */
 #pfRoot{width:100%;height:100%}
 .book{overflow:visible;box-shadow:none;background:transparent;border-radius:0}
-.mp{background:linear-gradient(90deg,#0000 0,#0000 90%,#00000010 96%,#00000026 100%),var(--tex),var(--paper);overflow:hidden;border-radius:4px 10px 10px 4px}
+/* Performans: kağıt dokusu ve yazı .pg katmanında bir kez çizilir; çevirmede yalnızca .mp'nin kırpması değişir, içerik yeniden boyanmaz */
+.mp{overflow:hidden;border-radius:4px 10px 10px 4px}
+.mp .pg{background:linear-gradient(90deg,#0000 0,#0000 90%,#00000010 96%,#00000026 100%),var(--tex),var(--paper);border-radius:inherit;will-change:transform}
+.mp.measure .pg{will-change:auto}
 .mp .pg{position:absolute;inset:0}
 .stf__parent{touch-action:pan-y}
 .reader .bookwrap{padding-bottom:calc(14px + var(--safe-b))}
 .reader .book{bottom:calc(14px + var(--safe-b))}
 /* Mushaf yönü: kitap aynalanır, yazı geri çevrilir */
 #pfRoot.rtl{transform:scaleX(-1)}
-#pfRoot.rtl .mp .pg{transform:scaleX(-1)}
+#pfRoot.rtl .mp .pg{transform:scaleX(-1);background-image:linear-gradient(270deg,#0000 0,#0000 90%,#00000010 96%,#00000026 100%),var(--tex);border-radius:10px 4px 4px 10px}
 .mp .pg{overflow:hidden;display:flex;flex-direction:column}
 .mp .pg.tall{overflow-y:auto}
 .mp .pbody{flex:1}
@@ -346,7 +363,7 @@ input[type=range]{width:100%;accent-color:var(--g)}
 /* Okuyucu temaları: mushaf çerçevesi, tezhipli sure başlığı, ayet gülleri */
 .reader .pg::before,.live .pg::before{inset:7px;border:2px solid var(--fr);border-radius:3px;opacity:1;
   box-shadow:0 0 0 3px var(--paper),0 0 0 4.5px var(--fr2),inset 0 0 0 3px var(--paper),inset 0 0 0 4.5px var(--fr2)}
-.reader .pg{padding:22px 20px 30px}
+.reader .pg{padding:24px 28px 32px}
 .sh{margin:10px 0 8px;padding:14px 19%;border:2px solid var(--fr,var(--pnum));border-radius:4px;color:var(--orn-ink,var(--pink));
   background:var(--orn-pat,none) center/28px 28px repeat;box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 3.5px var(--fr2,var(--pline))}
 .sh::before{content:"";position:absolute;inset:7px 14%;background:var(--orn,transparent);border-radius:999px;box-shadow:0 0 0 2px var(--fr2,transparent)}

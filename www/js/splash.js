@@ -22,7 +22,7 @@
   function hide() {
     if (updating) return;
     const f = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320 * T, fill: 'both' });
-    f.onfinish = () => el.remove();
+    f.onfinish = () => { el.remove(); dispatchEvent(new Event('splashdone')); };
   }
 
   async function checkUpdate() {
