@@ -361,18 +361,30 @@ function pageHTML(p) {
 function pageEl(p, cls = '') {
   const d = document.createElement('div');
   d.className = 'page ' + cls;
-  d.innerHTML = `<div class="face front"><div class="pg">${pageHTML(p)}</div><div class="shade"></div></div><div class="face back"></div>`;
+  d.dataset.p = p;
+  d.innerHTML = `<div class="pg">${pageHTML(p)}</div>`;
   return d;
 }
-function showPage(p, keepScroll) {
-  const old = book.querySelector('.pg'), st = keepScroll && old ? old.scrollTop : 0;
-  curPage = p; book.innerHTML = ''; book.append(pageEl(p));
-  book.querySelector('.pg').scrollTop = st;
+const curEl = () => book.querySelector(':scope > .page.cur');
+// Komşu sayfaları önceden hazırla (gizli): çevirme başlarken bekleme olmasın
+function mountNeighbors() {
+  book.querySelectorAll(':scope > .page.nb').forEach(e => e.remove());
+  for (const d of [-1, 1]) { const p = curPage + d; if (validPage(p)) book.prepend(pageEl(p, 'nb')); }
+}
+function setHeader(p) {
   const f = pages[p] ? ay(pages[p][0]) : null;
   $('#rSurah').textContent = f ? sname(f.s) : '';
   $('#rInfo').textContent = f ? `Sayfa ${p} · ${f.juz}. Cüz` : '';
   $('#rRange').value = p; $('#rPn').textContent = p;
   lastPage = p; store.set('lastPage', p);
+}
+function showPage(p, keepScroll) {
+  finishAnim();
+  const old = book.querySelector('.page.cur .pg'), st = keepScroll && old ? old.scrollTop : 0;
+  curPage = p; book.innerHTML = ''; book.append(pageEl(p, 'cur'));
+  book.querySelector('.page.cur .pg').scrollTop = st;
+  setHeader(p);
+  (window.requestIdleCallback || setTimeout)(() => { if (curPage === p && !flipping) mountNeighbors(); });
 }
 function openReader(p, focusIdx) {
   readerOpen = true; $('#reader').hidden = false; applyTheme();
@@ -383,12 +395,13 @@ function openReader(p, focusIdx) {
   pushNav('reader');
 }
 function closeReader(fromPop) {
+  finishAnim();
   readerOpen = false; $('#reader').hidden = true; applyTheme();
   if (!fromPop) popNav('reader');
   if (tab === 'quran') render();
 }
 function scrollToAyah(i, smooth) {
-  const el = book.querySelector(`.page:last-child .ay[data-i="${i}"]`) || book.querySelector(`.ay[data-i="${i}"]`);
+  const el = book.querySelector(`.page.cur .ay[data-i="${i}"]`);
   if (!el) return;
   const pg = el.closest('.pg');
   pg.scrollTo({ top: Math.max(0, el.offsetTop - pg.clientHeight / 3), behavior: smooth ? 'smooth' : 'auto' });
@@ -396,70 +409,148 @@ function scrollToAyah(i, smooth) {
 }
 const validPage = p => p >= 1 && p <= Q.maxPage && pages[p];
 
-// Sayfa çevirme: mushaf sağdan açılır; sonraki sayfa için sayfanın sol kenarı sağa doğru çevrilir.
-function beginFlip(dir) {
+/* ---------- Kağıt katlama ile sayfa çevirme ----------
+ Mushaf sağdan ciltli: sonraki sayfa için sol kenar tutulup sağa (cilde) doğru katlanır.
+ Katlama çizgisi parmağı izler; katlanan parça (kanat) çizginin öbür yanına aynalanır ve kağıdın arkası görünür.
+ Her şey yalnızca transform ile çizilir (GPU), metin yeniden boyanmaz. */
+let anim = null;
+function mkClip(inner) {
+  const c = document.createElement('div'); c.className = 'clip';
+  c.append(inner); return c;
+}
+function beginFlip(dir, grabY) {
+  if (flipping) finishAnim();
   if (flipping) return false;
   const target = curPage + dir;
   if (!validPage(target)) return false;
-  const under = pageEl(dir > 0 ? target : curPage, 'under');
-  const top = dir > 0 ? book.querySelector('.page') : pageEl(target, 'flip');
-  if (dir > 0) { top.classList.add('flip'); book.prepend(under); }
-  else { book.innerHTML = ''; book.append(under, top); }
-  flipping = { dir, target, top, under, start: dir > 0 ? 0 : 180 };
-  setAngle(flipping.start);
+  const W = book.clientWidth, H = book.clientHeight, Mx = 2 * Math.max(W, H);
+  const cur = curEl();
+  let nb = book.querySelector(`:scope > .page.nb[data-p="${target}"]`) || pageEl(target, 'nb');
+  if (!nb.isConnected) book.prepend(nb);
+  let top, under;
+  if (dir > 0) { under = nb; top = cur; } else { under = cur; top = nb; }
+  const st = top.querySelector('.pg').scrollTop;
+  under.className = 'page under';
+  if (dir < 0) under.classList.add('was-cur');
+  top.className = 'page top';
+  top.style.width = W + 'px'; top.style.height = H + 'px';
+  const clip = mkClip(top);
+  const flap = document.createElement('div'); flap.className = 'flapin';
+  flap.style.width = W + 'px'; flap.style.height = H + 'px';
+  const fclip = mkClip(flap); fclip.classList.add('fc');
+  const shade = document.createElement('div'); shade.className = 'shadeF';
+  shade.innerHTML = '<i class="s1"></i><i class="s2"></i><i class="s3"></i>';
+  for (const c of [clip, fclip]) { c.style.top = -Mx + 'px'; c.style.width = 2 * Mx + 'px'; c.style.height = 2 * Mx + 'px'; }
+  shade.querySelectorAll('i').forEach(i => { i.style.top = -Mx + 'px'; i.style.height = 2 * Mx + 'px'; });
+  book.append(clip, fclip, shade);
+  top.querySelector('.pg').scrollTop = st;
+  flipping = { dir, target, top, under, clip, fclip, flap, shade, W, H, Mx, gy: grabY ?? H * 0.62, x: dir > 0 ? 0 : W, tilt: 0 };
+  drawFold();
   return true;
 }
-function setAngle(a, anim) {
+// x: katlama çizgisinin sayfa üzerindeki konumu (0 = hiç çevrilmemiş, W = tamamen çevrilmiş)
+function drawFold() {
   const f = flipping; if (!f) return;
-  const tr = anim ? 'transform .55s cubic-bezier(.25,.75,.3,1), opacity .55s' : 'none';
-  f.top.style.transition = tr;
-  f.top.style.transform = `rotateY(${a}deg)`;
-  const fs = f.top.querySelector('.front .shade'), us = f.under.querySelector('.front .shade');
-  fs.style.transition = us.style.transition = anim ? 'opacity .55s' : 'none';
-  fs.style.opacity = Math.min(1, a / 110).toFixed(3);
-  us.style.opacity = (0.35 * (1 - a / 180)).toFixed(3);
-  f.angle = a;
+  const { W, Mx, gy } = f;
+  const p = Math.max(0, Math.min(1, f.x / W));
+  const phi = f.tilt * (1 - p);                       // köşeden tutulunca hafif eğim, sona doğru düzleşir
+  const deg = phi * 180 / Math.PI;
+  const frame = `translate(${f.x}px,${gy}px) rotate(${-deg}deg)`;
+  const back = `rotate(${deg}deg) translate(${-f.x}px,${-gy}px)`;
+  f.clip.style.transform = frame;
+  f.top.style.transform = `translate(0px,${Mx}px) ${back}`;
+  f.fclip.style.transform = frame;
+  f.flap.style.transform = `translate(0px,${Mx}px) scale(-1,1) ${back}`;
+  f.shade.style.transform = frame;
+  const fw = Math.max(1, f.x);                         // kanadın genişliği
+  const [s1, s2, s3] = f.shade.children;
+  const k = Math.sin(p * Math.PI);                      // ortada en derin gölge
+  s1.style.cssText += `;left:${-28 - 30 * k}px;width:${28 + 30 * k}px;opacity:${0.35 + 0.5 * k}`;   // alttaki sayfada kat gölgesi
+  s2.style.cssText += `;left:0;width:${fw}px;opacity:${0.6 + 0.4 * k}`;                              // kanadın kıvrım ışığı
+  s3.style.cssText += `;left:${fw}px;width:${14 + 26 * k}px;opacity:${0.25 + 0.55 * k}`;             // kanadın üst sayfaya düşen gölgesi
 }
-function endFlip(complete) {
-  const f = flipping; if (!f) return;
-  const endA = complete ? (f.dir > 0 ? 180 : 0) : f.start;
-  setAngle(endA, true);
-  setTimeout(() => {
+function animateTo(xEnd, done) {
+  const f = flipping; const x0 = f.x, t0 = performance.now();
+  const dist = Math.abs(xEnd - x0) / f.W, dur = 180 + 300 * dist;
+  anim = { done, xEnd, raf: 0 };
+  const step = now => {
+    if (!anim) return;
+    const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
+    f.x = x0 + (xEnd - x0) * e; drawFold();
+    if (t < 1) anim.raf = requestAnimationFrame(step); else { const d = anim.done; anim = null; d(); }
+  };
+  anim.raf = requestAnimationFrame(step);
+}
+function finishAnim() { if (anim) { cancelAnimationFrame(anim.raf); const a = anim; anim = null; flipping.x = a.xEnd; a.done(); } }
+function settle(complete) {
+  const f = flipping;
+  const xEnd = complete ? (f.dir > 0 ? f.W : 0) : (f.dir > 0 ? 0 : f.W);
+  animateTo(xEnd, () => {
+    const { top, under, clip, fclip, shade } = f;
+    const turned = complete;
+    const keep = (f.dir > 0) === turned ? under : top;  // ekranda kalacak sayfa
+    const st = keep.querySelector('.pg').scrollTop;
+    keep.className = 'page cur'; keep.style.cssText = '';
+    book.append(keep);
+    keep.querySelector('.pg').scrollTop = st;
+    (keep === under ? top : under).remove();
+    clip.remove(); fclip.remove(); shade.remove();
     flipping = null;
-    showPage(complete ? f.target : curPage);
-    if (complete && f.onDone) f.onDone();
-  }, 570);
+    if (turned) { curPage = f.target; setHeader(curPage); }
+    (window.requestIdleCallback || setTimeout)(() => { if (!flipping) mountNeighbors(); });
+    if (turned && f.onDone) f.onDone();
+  });
 }
-function flip(dir, onDone) { if (beginFlip(dir)) { flipping.onDone = onDone; requestAnimationFrame(() => requestAnimationFrame(() => endFlip(true))); } }
+function flip(dir, onDone) {
+  if (beginFlip(dir)) { flipping.onDone = onDone; flipping.tilt = 0.12; settle(true); }
+}
 
 // sürükleme
-let drag = null;
-book.addEventListener('pointerdown', e => { if (flipping) return; drag = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, on: false }; });
+let drag = null, suppressClick = false;
+book.addEventListener('pointerdown', e => {
+  if (anim) finishAnim();
+  suppressClick = false;
+  const r = book.getBoundingClientRect();
+  drag = { x: e.clientX, y: e.clientY, ry: e.clientY - r.top, id: e.pointerId, on: false, hist: [[e.clientX, performance.now()]] };
+});
 book.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y, w = book.clientWidth;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) suppressClick = true;
   if (!drag.on) {
-    if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      if (!beginFlip(dx > 0 ? 1 : -1)) { drag = null; return; }
-      drag.on = true; drag.dir = flipping.dir; book.setPointerCapture(e.pointerId);
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+      if (!beginFlip(dx > 0 ? 1 : -1, drag.ry)) { drag = null; return; }
+      drag.on = true; drag.dir = flipping.dir; drag.x = e.clientX - (dx > 0 ? 1 : -1) * 10;
+      try { book.setPointerCapture(e.pointerId); } catch {}
     } else return;
   }
-  const a = drag.dir > 0 ? Math.max(0, Math.min(180, dx / w * 200)) : Math.max(0, Math.min(180, 180 + dx / w * 200));
-  setAngle(a);
-});
+  const f = flipping; if (!f) return;
+  const d = e.clientX - drag.x;
+  f.x = f.dir > 0 ? Math.max(0, Math.min(f.W, d * 1.15)) : Math.max(0, Math.min(f.W, f.W + d * 1.15));
+  // parmağın dikey hareketi ve tutulan yükseklik köşeyi kıvırır
+  const t = ((drag.ry / f.H) - 0.5) * 0.5 + (e.clientY - drag.y) / f.H * 0.8;
+  f.tilt = Math.max(-0.45, Math.min(0.45, t)) * (f.dir > 0 ? 1 : -1);
+  drawFold();
+  drag.hist.push([e.clientX, performance.now()]); if (drag.hist.length > 6) drag.hist.shift();
+  e.preventDefault();
+}, { passive: false });
 const upH = e => {
   if (!drag || drag.id !== e.pointerId) return;
   if (drag.on && flipping) {
-    const prog = drag.dir > 0 ? flipping.angle / 180 : 1 - flipping.angle / 180;
-    const fast = Date.now() - drag.t < 280 && prog > 0.06;
-    endFlip(prog > 0.3 || fast);
+    const h = drag.hist, a = h[0], b = h[h.length - 1];
+    const v = (b[0] - a[0]) / Math.max(1, b[1] - a[1]);  // px/ms
+    const prog = flipping.dir > 0 ? flipping.x / flipping.W : 1 - flipping.x / flipping.W;
+    const flick = flipping.dir > 0 ? v > 0.35 : v < -0.35;
+    const back = flipping.dir > 0 ? v < -0.35 : v > 0.35;
+    settle(!back && (prog > 0.33 || flick));
   }
   drag = null;
 };
 book.addEventListener('pointerup', upH);
 book.addEventListener('pointercancel', upH);
 book.addEventListener('click', e => {
-  const el = e.target.closest('.ay'); if (!el || flipping) return;
+  if (suppressClick || flipping) { suppressClick = false; return; }
+  const el = e.target.closest('.page.cur .ay'); if (!el) return;
   el.classList.add('sel'); openAyah(+el.dataset.i);
 });
 addEventListener('keydown', e => {
@@ -510,7 +601,7 @@ audio.addEventListener('play', () => { playing = true; updatePlayer(); });
 function markPlaying() {
   document.querySelectorAll('.ay.playing').forEach(e => e.classList.remove('playing'));
   if (playIdx == null) return;
-  const el = book.querySelector(`.page:last-child .ay[data-i="${playIdx}"]`);
+  const el = book.querySelector(`.page.cur .ay[data-i="${playIdx}"]`);
   if (el) { el.classList.add('playing'); if (readerOpen && !flipping) scrollToAyah(playIdx, true); }
 }
 function updatePlayer(loading) {

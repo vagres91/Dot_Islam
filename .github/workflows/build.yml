@@ -45,6 +45,23 @@ jobs:
             git push
           fi
 
+      - name: İmza anahtarı (güncellemelerin kurulabilmesi için her derlemede aynı)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: signing-key-v1
+
+      - name: İmza anahtarını hazırla
+        env:
+          KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > ~/.android/debug.keystore; echo "secret anahtar kullanılıyor"
+          elif [ ! -s ~/.android/debug.keystore ]; then
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Dot Islam,O=Dot Islam,C=TR"
+            echo "yeni anahtar üretildi"
+          else echo "önbellekteki anahtar kullanılıyor"; fi
+
       - name: Capacitor Android projesi
         run: |
           npm install --no-audit --no-fund
@@ -68,9 +85,10 @@ jobs:
           name: DotIslam-apk
           path: out/DotIslam.apk
 
-      - name: Release'e yükle
+      - name: Release oluştur
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Dot İslam (son sürüm)" --notes "Her push'ta otomatik derlenen APK."
-          gh release upload latest out/DotIslam.apk --clobber
+          N=${{ github.run_number }}
+          gh release create "build-$N" out/DotIslam.apk --target "$GITHUB_SHA" --title "Dot İslam 0.1.$N" --notes "Otomatik derleme #$N"
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true

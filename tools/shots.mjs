@@ -7,7 +7,7 @@ const p = await ctx.newPage();
 const errs = [];
 p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
 await p.addInitScript(() => { if (!localStorage.getItem('di.settings')) { localStorage.setItem('di.settings', JSON.stringify({ name: 'Hakan', theme: 'light' })); localStorage.setItem('di.onb', 'true'); localStorage.setItem('di.notes', JSON.stringify({ '2:255': 'Ayetel Kürsi: her gece yatmadan önce oku.' })); } });
-await p.goto(url); await p.waitForTimeout(1500);
+await p.goto(url); await p.waitForTimeout(2800);
 const shot = async n => { await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${n}.png` }); };
 await shot('1-ana-sayfa');
 await p.click('[data-tab=daily]'); await shot('2-gunun-ayeti');
