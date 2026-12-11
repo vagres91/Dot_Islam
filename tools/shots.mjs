@@ -18,7 +18,7 @@ await p.mouse.move(30, 600); await p.mouse.down(); await p.mouse.move(160, 560, 
 await p.click('#rTheme'); await shot('6-okuyucu-koyu');
 await p.click('#rMeal'); await shot('7-okuyucu-sadece-arapca');
 await p.click('#rMeal');
-await p.evaluate(() => { const cur = document.querySelector('#rInfo').textContent.match(/\d+/)[0]; const r = document.querySelector(`.mp[data-p="${cur}"] .ay`).getBoundingClientRect(); window.__pt = [r.x + r.width / 2, r.y + 20]; }); { const [x, y] = await p.evaluate(() => window.__pt); await p.mouse.click(x, y); } await shot('8-ayet-menu');
+await p.evaluate(() => { const s = [...document.querySelectorAll('.mp:not(.measure)')].find(e => getComputedStyle(e).display !== 'none'); const r = s.querySelector('.ay').getBoundingClientRect(); window.__pt = [r.x + r.width / 2, r.y + 20]; }); { const [x, y] = await p.evaluate(() => window.__pt); await p.mouse.click(x, y); } await shot('8-ayet-menu');
 await p.mouse.click(195, 40); await p.waitForTimeout(400);
 await p.click('#rBack'); await p.waitForTimeout(300);
 await p.click('[data-tab=prayer]'); await shot('9-namaz-vakitleri-koyu');
