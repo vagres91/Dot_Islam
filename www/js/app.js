@@ -383,7 +383,7 @@ if (S.notif.sound === 'ezan') S.notif.sound = '01';
 S.notif.kacir = Object.assign({ on: true, dk: 30 }, S.notif.kacir || {});
 if (S.lock == null) S.lock = true;
 // Ezan sesleri (Wikimedia Commons, özgür lisanslı). 01 = ilk ezan (audio/ezan.ogg, res/raw/ezan.ogg)
-let EZANLAR = [{ id: '01', ad: 'Ezan 1' }];
+let EZANLAR = [{ id: '01', ad: 'Aaqib Azeez', license: 'CC0' }];
 fetch('audio/ezanlar/list.json').then(r => r.ok ? r.json() : null).then(j => { if (Array.isArray(j) && j.length) { EZANLAR = j; if (!EZANLAR.some(e => e.id === S.notif.sound) && S.notif.sound !== 'default') S.notif.sound = '01'; if (tab === 'settings') render(); } }).catch(() => {});
 const ezanFile = id => id === '01' ? 'ezan.ogg' : `ezan_${id}.ogg`;
 const ezanUrl = id => id === '01' ? 'audio/ezan.ogg' : `audio/ezanlar/ezan_${id}.ogg`;
