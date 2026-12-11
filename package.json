@@ -16,6 +16,6 @@
     "@capacitor/cli": "^7.4.0"
   },
   "dotislam": {
-    "baseRun": 9
+    "baseRun": 11
   }
 }
