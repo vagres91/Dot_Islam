@@ -94,6 +94,11 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           if node tools/firebase-ok.mjs; then npm install --no-audit --no-fund --legacy-peer-deps @capacitor-firebase/authentication@^7.0.0; fi
+          if [ -d node_modules/@capacitor-firebase/authentication ]; then
+            P=node_modules/@capacitor-firebase/authentication/android
+            echo "Google girişi bağımlılıkları:"; grep -n -A8 "rgcfaIncludeGoogle" $P/build.gradle || true
+            grep -rlq "useCredentialManager" $P/src && echo "useCredentialManager destekleniyor" || echo "UYARI: useCredentialManager yok"
+          fi
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#0b6b3a' --iconBackgroundColorDark '#0b6b3a' --splashBackgroundColor '#0b6b3a' --splashBackgroundColorDark '#08311d'
           node tools/patch-android.mjs

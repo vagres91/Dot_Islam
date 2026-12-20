@@ -111,7 +111,7 @@
   }
   const fsErr = async (r, what) => errOf(r.status, await r.json().catch(() => ({})), what);
   const linked = () => !!(P.acct && curUid && P.acct.uid === curUid);
-  let busy = null, again = false, pushT = 0, lastErr = false;
+  let busy = null, again = false, pushT = 0, lastErr = false, lastSignErr = '';
   async function syncNow() {
     if (!canSync || !linked()) return false;
     if (busy) { again = true; return busy; }
@@ -161,6 +161,7 @@
     get needsLogin() { return !!(canSync && P.acct && !linked()); },
     get synced() { return P.synced || 0; },
     get syncError() { return lastErr; },
+    get signInError() { return lastSignErr; },
     on(f) { subs.push(f); },
     get(k, d) { const x = field(P, k).v; return x == null ? d : x; },
     set(k, v) { const x = field(P, k); if (JSON.stringify(x.v) === JSON.stringify(v)) return; P.data[k] = { v, t: now() }; save(); schedule(); },
@@ -183,8 +184,18 @@
     async signIn() {
       if (!canSync) return 'off';
       let u;
-      try { u = (await FA().signInWithGoogle())?.user; } catch (e) { return /cancel|iptal|12501/i.test(String(e?.message || e?.code || e)) ? 'cancel' : 'err'; }
-      if (!u?.uid) return 'err';
+      // Önce Android'in yeni hesap seçicisi (Credential Manager); bazı cihazlarda (HyperOS, eski Play Hizmetleri)
+      // "No credentials available" ya da pencere hiç açılmadan "iptal" hatasıyla düşer; her hatada klasik Google giriş penceresiyle bir kez daha dene.
+      const msgOf = e => String(e?.code ? e.code + ' ' : '') + String(e?.message || e || '');
+      const isCancel = m => /cancel|iptal|12501|16:|user.?closed/i.test(m);
+      lastSignErr = '';
+      try { u = (await FA().signInWithGoogle({ useCredentialManager: true }))?.user; }
+      catch (e1) {
+        const m1 = msgOf(e1); console.warn('[signIn] credential manager', m1);
+        try { u = (await FA().signInWithGoogle({ useCredentialManager: false }))?.user; }
+        catch (e2) { const m2 = msgOf(e2); console.warn('[signIn] legacy', m2); if (isCancel(m2)) return 'cancel'; lastSignErr = m2 || m1; return 'err'; }
+      }
+      if (!u?.uid) { lastSignErr = 'kullanıcı bilgisi gelmedi'; return 'err'; }
       curUid = u.uid;
       const acct = { uid: u.uid, email: u.email || '', name: u.displayName || '' };
       const have = ids.find(id => load(id)?.acct?.uid === u.uid);

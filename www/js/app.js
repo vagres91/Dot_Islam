@@ -1231,7 +1231,7 @@ document.addEventListener('click', async e => {
   else if (d.psw) { PR.switchTo(d.psw); closeSheet(); toast(`${S.name || 'Profil'} profiline geçildi`); }
   else if (d.pdel) delProfile(d.pdel);
   else if (d.act === 'pnew') newProfile();
-  else if (d.act === 'pgoogle') { b.disabled = true; const r = await PR.signIn(); b.disabled = false; viewStale = true; if (r === 'ok') { closeSheet(); toast(`Giriş yapıldı, ${S.name || 'profil'} eşitlendi`); } else if (r === 'net') { openProfiles(); toast(syncErrMsg() || 'Giriş yapıldı ama eşitlenemedi'); } else if (r !== 'cancel') toast('Google ile giriş yapılamadı'); }
+  else if (d.act === 'pgoogle') { b.disabled = true; const r = await PR.signIn(); b.disabled = false; viewStale = true; if (r === 'ok') { closeSheet(); toast(`Giriş yapıldı, ${S.name || 'profil'} eşitlendi`); } else if (r === 'net') { openProfiles(); toast(syncErrMsg() || 'Giriş yapıldı ama eşitlenemedi'); } else if (r !== 'cancel') toast(signErrMsg(PR.signInError)); }
   else if (d.act === 'pout') { await PR.signOut(); viewStale = true; openProfiles(); toast('Bu cihazda çıkış yapıldı, profil cihazda kaldı'); }
   else if (d.hback) closeHadisBook();
   else if (d.hmore) { hLimit += 30; $('#hres').innerHTML = hBookList(); }
@@ -1285,6 +1285,14 @@ function openProfiles() {
   $('#pnName')?.addEventListener('keydown', e => { if (e.key === 'Enter') newProfile(); });
 }
 const GLOGO = '<svg class="i g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.9A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10l3.7-2.9Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2A11 11 0 0 0 2.1 7l3.7 2.9C6.7 7.3 9.1 5.4 12 5.4Z"/></svg>';
+// Google giriş hatasını anlaşılır yaz; tanınmayan hatada kısa kodu da göster (ekran görüntüsünden sebebi bulabilelim)
+function signErrMsg(m) {
+  m = String(m || '');
+  if (/network|7:|internet|unable to resolve|timeout/i.test(m)) return 'Google ile giriş yapılamadı: internet yok';
+  if (/10:|developer|28444|not set up/i.test(m)) return 'Google ile giriş yapılamadı: uygulama imzası Firebase\'e kayıtlı değil';
+  if (/no credential|no account/i.test(m)) return 'Google ile giriş yapılamadı: cihazda Google hesabı bulunamadı';
+  return 'Google ile giriş yapılamadı' + (m ? ' (' + m.slice(0, 80) + ')' : '');
+}
 function syncErrMsg() {
   const e = PR.syncError; if (!e) return '';
   return { nodb: 'Eşitlenemedi: Firebase\'de Firestore veritabanı yok', rules: 'Eşitlenemedi: Firestore kuralları izin vermiyor', token: 'Eşitlenemedi: Google oturumu alınamadı, tekrar giriş yap', net: 'Eşitlenemedi: internet yok', conflict: 'Eşitlenemedi, birazdan tekrar denenecek' }[e] || 'Eşitlenemedi (' + e + ')';
